@@ -1,0 +1,82 @@
+# ============================================================================
+# GitHub Actions Otomatik Test, Analiz ve Android APK Derleme İş Akışı
+# Dosya: .github/workflows/build_apk.yml
+# Amaç: Kod GitHub'a her yüklendiğinde (push) veya manuel tetiklendiğinde
+# yerel bilgisayarda Flutter/Android Studio kurulu olmasa bile bulut sunucuda:
+#   1. Eksik Android wrapper/ikon ikili dosyalarını resmi Flutter şablonundan tamamlar
+#   2. Bağımlılıkları indirir (flutter pub get)
+#   3. Statik kod analizi yapar (flutter analyze)
+#   4. Birim testlerini çalıştırır (flutter test)
+#   5. Doğrudan Android telefona kurulabilir APK üretir (flutter build apk --release)
+#   6. APK dosyasını GitHub Actions > Artifacts sekmesine indirilebilir olarak yükler.
+# ============================================================================
+
+name: Android APK Otomatik Derleme
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch: # GitHub arayüzünden "Run workflow" ile elle çalıştırma desteği
+
+jobs:
+  build-android-apk:
+    name: Flutter Analiz, Test ve APK Derleme
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Depodaki kaynak kodları indir
+      - name: Kaynak kodları çek (Checkout)
+        uses: actions/checkout@v4
+
+      # 2. Android Gradle 8.7 / AGP 8.6 için Java 17 kur
+      - name: Java 17 (Temurin) Kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # 3. Sabit ve kararlı Flutter 3.27.4 sürümünü kur
+      - name: Flutter SDK (3.27.4) Kur
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.27.4'
+          channel: 'stable'
+          cache: true
+
+      # 4. İkili dosyaları (gradle-wrapper.jar, gradlew, mipmap uygulama ikonları)
+      #    özel AndroidManifest.xml ve build.gradle dosyalarımızı BOZMADAN tamamla
+      - name: Eksik Android Wrapper ve İkon Dosyalarını Tamamla
+        run: |
+          flutter create --platforms=android --org com.atauni.kututarayici --project-name kutu_tarayicisi /tmp/flutter_scaffold
+          cp -n /tmp/flutter_scaffold/android/gradlew android/gradlew
+          cp -n /tmp/flutter_scaffold/android/gradlew.bat android/gradlew.bat
+          mkdir -p android/gradle/wrapper
+          cp -n /tmp/flutter_scaffold/android/gradle/wrapper/gradle-wrapper.jar android/gradle/wrapper/gradle-wrapper.jar
+          cp -rn /tmp/flutter_scaffold/android/app/src/main/res/mipmap-* android/app/src/main/res/ || true
+          chmod +x android/gradlew
+
+      # 5. pubspec.yaml paketlerini indir
+      - name: Paketleri Yükle (flutter pub get)
+        run: flutter pub get
+
+      # 6. Kod hatası veya kritik uyarı var mı denetle
+      - name: Statik Kod Analizi (flutter analyze)
+        run: flutter analyze
+
+      # 7. OCR Regex ve İlaç Etkileşim Motoru birim testlerini çalıştır
+      - name: Birim Testlerini Çalıştır (flutter test)
+        run: flutter test
+
+      # 8. Android APK dosyasını üret
+      - name: Release APK Derle
+        run: flutter build apk --release
+
+      # 9. Üretilen APK dosyasını indirilebilir Artifact olarak yayınla
+      - name: APK Dosyasını GitHub Artifacts'e Yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: KutuTarayiciPro-Android-APK
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30

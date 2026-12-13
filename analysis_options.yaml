@@ -1,0 +1,14 @@
+# ============================================================================
+# Dart / Flutter Statik Kod Analiz Kuralları (analysis_options.yaml)
+# `flutter analyze` çalıştırıldığında kodun temiz, güvenli ve standartlara uygun
+# olmasını denetler.
+# ============================================================================
+
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Sabit yapıcıları (const) tercih ederek arayüz performansını artırır
+    prefer_const_constructors: true
+    # Gereksiz print() çağrılarını engeller (debugPrint tercih edilir)
+    avoid_print: true

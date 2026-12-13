@@ -1,0 +1,81 @@
+<!-- =========================================================================
+  Android Uygulama Bildirim Dosyası (AndroidManifest.xml)
+  Uygulamanın Android işletim sisteminden hangi donanım ve sistem izinlerini
+  istediğini (Kamera, Bildirim, Titreşim, Alarm) ve ana aktivitesini tanımlar.
+========================================================================== -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. İlaç kutusu fotoğrafı çekmek için Kamera izni -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 2. Android 13 (API 33) ve sonrası için yerel bildirim gösterme izni -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- 3. Gecikme toleranslı bildirimlerde telefonu titreştirmek için Titreşim izni -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 4. İlaç saatlerinde zamanlanmış alarm kurabilmek için Alarm izni -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- 5. Telefon yeniden başlatıldığında planlı bildirimlerin korunması için -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 6. Eski Android sürümlerinde galeriden fotoğraf seçebilmek için -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+
+    <!-- Kamerası olmayan cihazlarda da uygulamanın kurulabilmesi için kamera zorunlu değil olarak işaretlenir -->
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
+    <application
+        android:label="KutuTarayıcı Pro"
+        android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher">
+
+        <!-- Flutter motorunu barındıran ana Android ekranı (MainActivity) -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+
+            <meta-data
+                android:name="io.flutter.embedding.android.NormalTheme"
+                android:resource="@style/NormalTheme" />
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Zamanlanmış yerel bildirimleri arka planda tetikleyen alıcılar (flutter_local_notifications) -->
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver
+            android:exported="false"
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Flutter Embedding v2 bildirimi -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+
+    <!-- Text-to-Speech (TTS) ve paylaşım (share_plus) için sistem sorgu izinleri -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+</manifest>

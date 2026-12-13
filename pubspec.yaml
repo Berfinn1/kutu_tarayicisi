@@ -1,0 +1,61 @@
+# ============================================================================
+# KutuTarayıcı Pro - Flutter Proje Yapılandırma Dosyası (pubspec.yaml)
+# Atatürk Üniversitesi Bilgisayar Mühendisliği - Mobil Programlama Dönem Projesi
+# Bu dosya uygulamanın adını, SDK sürümlerini ve kullanılan tüm dış paketleri
+# (veritabanı, kamera/OCR, bildirim, sesli okuma, paylaşım) tanımlar.
+# ============================================================================
+
+name: kutu_tarayicisi
+description: "KutuTarayıcı Pro - Yaşlılar ve kronik hastalar için akıllı ilaç kutusu tarama, doz takibi, stok ve etkileşim uyarı uygulaması."
+publish_to: 'none' # Uygulama pub.dev'e yayınlanmayacak, yerel ders projesidir.
+version: 1.0.0+1
+
+environment:
+  # GitHub Actions üzerinde sabitlediğimiz Flutter 3.27.4 (Dart 3.6) ile tam uyumlu sürüm aralığı
+  sdk: '>=3.5.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Türkçe tarih ve saat biçimlendirmesi için kullanılır (ör: 24 Aralık 2026)
+  intl: ^0.19.0
+
+  # --- 1. KİŞİ: VERİTABANI VE DONANIM SERVİS PAKETLERİ ---
+  # Yerel SQLite veritabanı: İlaçlar, günlük doz kayıtları ve yan etkiler telefonda kalıcı saklanır
+  sqflite: ^2.4.1
+  # İşletim sisteminden bağımsız güvenli dosya yolu (veritabanı dosya yolu) birleştirme
+  path: ^1.9.0
+
+  # Kullanıcı tercihleri (Büyük Yazı Modu, erteleme süresi, acil bakıcı no) için hafif anahtar-değer deposu
+  shared_preferences: ^2.3.3
+
+  # Kamera ve galeriden ilaç kutusu fotoğrafı almak için kullanılır
+  image_picker: ^1.1.2
+
+  # Google ML Kit: Çekilen ilaç kutusu fotoğrafındaki yazıları internetsiz (cihaz içi) metne çevirir (OCR)
+  google_mlkit_text_recognition: ^0.14.0
+
+  # Yerel bildirimler: Doz saati alarmı, 15 dk erteleme ve son 3 tablet eczane uyarısı için kullanılır
+  flutter_local_notifications: ^18.0.1
+  # Zamanlanmış bildirimlerde (zonedSchedule) doğru saat dilimi hesaplaması için gereklidir
+  timezone: ^0.10.0
+
+  # Text-to-Speech (TTS): İlaç doz bilgisini yaşlı kullanıcılar için Türkçe sesli okur
+  flutter_tts: ^4.2.0
+
+  # Doktor / Acil Bakıcı Özet Raporunu WhatsApp, SMS veya E-posta ile paylaşmak için kullanılır
+  share_plus: ^10.1.4
+
+  # Material tasarım simgeleri (iOS tarzı ikonlar gerekirse diye standart Flutter paketi)
+  cupertino_icons: ^1.0.8
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # Kod kalitesi ve olası hataları erken yakalamak için resmi Flutter lint kuralları
+  flutter_lints: ^5.0.0
+
+flutter:
+  # Material Design ikon setini uygulamaya dahil eder
+  uses-material-design: true

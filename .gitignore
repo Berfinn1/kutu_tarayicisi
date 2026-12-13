@@ -1,0 +1,36 @@
+# ============================================================================
+# Git Ignore Dosyası (.gitignore)
+# Derleme çıktıları, geçici önbellekler ve IDE ayarlarının GitHub'a
+# gereksiz yere yüklenmesini engeller.
+# ============================================================================
+
+# Dart / Flutter derleme ve paket önbellekleri
+.dart_tool/
+.packages
+.pub-cache/
+.pub/
+/build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# IDE dosyaları
+.idea/
+*.iml
+.vscode/
+*.swp
+*~
+
+# İşletim sistemi dosyaları
+.DS_Store
+Thumbs.db
+
+# Android yerel derleme çıktıları ve gizli anahtarlar
+android/.gradle/
+android/local.properties
+android/app/debug/
+android/app/profile/
+android/app/release/
+*.apk
+*.aab
+*.jks
+*.keystore

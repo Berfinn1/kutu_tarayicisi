@@ -1,0 +1,62 @@
+// ============================================================================
+// Android Uygulama Seviyesi Derleme Ayarları (android/app/build.gradle)
+// Bu dosya APK kimliğini, minimum/hedef Android SDK sürümlerini ve
+// flutter_local_notifications için zorunlu olan Core Library Desugaring
+// ayarını yapılandırır.
+// ============================================================================
+
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    // Flutter Gradle eklentisi mutlaka Android ve Kotlin eklentilerinden sonra gelmelidir
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    // Uygulamanın benzersiz Android paket adı
+    namespace = "com.atauni.kututarayici"
+    // Google ML Kit ve güncel Android bildirim API'leri için SDK 35 kullanıyoruz
+    compileSdk = 35
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        // flutter_local_notifications (v18+) java.time API'lerini kullandığı için desugaring ZORUNLUDUR
+        coreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    defaultConfig {
+        applicationId = "com.atauni.kututarayici"
+        // Google ML Kit ve modern bildirim paketleri için minimum Android 6.0 (API 23)
+        minSdk = 23
+        targetSdk = 35
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+        // Büyük kütüphanelerde (ML Kit gibi) 64K metot sınırına takılmamak için MultiDex etkin
+        multiDexEnabled = true
+    }
+
+    buildTypes {
+        release {
+            // Ders projesi demo APK'sı olarak kolay kurulabilmesi için debug anahtarıyla imzalanır
+            signingConfig = signingConfigs.debug
+            // ML Kit sınıflarının yanlışlıkla silinmemesi için küçültme kapalı tutulur
+            minifyEnabled = false
+            shrinkResources = false
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    // Core Library Desugaring için Android'in resmi kütüphanesi
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}

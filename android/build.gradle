@@ -1,0 +1,23 @@
+// ============================================================================
+// Android Kök Proje Gradle Dosyası (android/build.gradle)
+// Tüm Android alt modüllerinin kullanacağı Maven depolarını ve derleme klasörünü tanımlar.
+// ============================================================================
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.buildDir = "../build"
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(":app")
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}
