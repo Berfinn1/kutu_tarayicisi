@@ -15,8 +15,8 @@ plugins {
 android {
     // Uygulamanın benzersiz Android paket adı
     namespace = "com.atauni.kututarayici"
-    // Google ML Kit ve güncel Android bildirim API'leri için SDK 35 kullanıyoruz
-    compileSdk = 35
+    // flutter_tts ve Google ML Kit'in güncel sürümleri için SDK 36 kullanılır
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -32,9 +32,9 @@ android {
 
     defaultConfig {
         applicationId = "com.atauni.kututarayici"
-        // Google ML Kit ve modern bildirim paketleri için minimum Android 6.0 (API 23)
-        minSdk = 23
-        targetSdk = 35
+        // flutter_tts (API 24+) ve Google ML Kit ile tam uyumluluk için Android 7.0 (API 24)
+        minSdk = 24
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Büyük kütüphanelerde (ML Kit gibi) 64K metot sınırına takılmamak için MultiDex etkin
