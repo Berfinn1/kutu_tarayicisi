@@ -42,7 +42,8 @@ dependencies:
   timezone: ^0.10.0
 
   # Text-to-Speech (TTS): İlaç doz bilgisini yaşlı kullanıcılar için Türkçe sesli okur
-  flutter_tts: ^4.2.0
+  # Flutter 3.27.4 ile tam uyumlu kararlı 4.2.2 sürümüne sabitlenmiştir
+  flutter_tts: 4.2.2
 
   # Doktor / Acil Bakıcı Özet Raporunu WhatsApp, SMS veya E-posta ile paylaşmak için kullanılır
   share_plus: ^10.1.4

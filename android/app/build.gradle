@@ -17,7 +17,8 @@ android {
     namespace = "com.atauni.kututarayici"
     // flutter_tts ve Google ML Kit'in güncel sürümleri için SDK 36 kullanılır
     compileSdk = 36
-    ndkVersion = flutter.ndkVersion
+    // Eklentilerin (sqflite, shared_preferences vb.) beklediği NDK 27 sürümü
+    ndkVersion = "27.0.12077973"
 
     compileOptions {
         // flutter_local_notifications (v18+) java.time API'lerini kullandığı için desugaring ZORUNLUDUR
