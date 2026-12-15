@@ -572,7 +572,7 @@ class _DozKarti extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: icildi ? null : onErtele,
                     icon: const Icon(Icons.snooze_rounded, size: 18),
-                    label: Text('$ertelemeDk dk'),
+                    label: Text('$ertelemeDakika dk'),
                   ),
                 ),
                 const SizedBox(width: 8),
