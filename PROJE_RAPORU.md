@@ -74,13 +74,14 @@ Tüm CRUD işlemleri Singleton tasarım desenine sahip `lib/database/veritabani_
 
 ## 6. Özgün ve Yaratıcı Özellikler
 
-Proje, yönergede istenen en az 3 özgün özellik şartını aşarak **6 yaratıcı iş akışı** sunmaktadır:
-1. **OCR + Regex Akıllı Kutu Ayrıştırma (`ocr_ayristirma_servisi.dart`):** Kutu fotoğrafından okunan ham metni Düzenli İfadeler (Regex) ile parçalayarak *İlaç Adı*, *Doz (mg/mcg/IU)*, *Kutu İçi Tablet Adedi*, *Etken Madde* ve *SKT* bilgilerini forma otomatik doldurur.
-2. **Anlık Yerel İlaç Etkileşim & Aç/Tok Çakışma Motoru (`etkilesim_motoru.dart`):** İnternet gerektirmeyen yerel kural motoru ile yeni ilaç eklenirken kan sulandırıcı + NSAİİ ağrı kesici, tiroid + mineral emilim etkileşimi, parasetamol çift kullanım riski, aynı saatteki Aç/Tok çakışmaları ve geçmiş SKT durumları anında tespit edilip kırmızı/turuncu kartlarla uyarılır.
-3. **Akıllı Stok Takibi & Son 3 Tablet Eczane Uyarısı:** Her "İçildi" işaretinde stok 1 düşer, kalan gün tahmin edilir; son 3 tablete inildiğinde anında *"Eczaneye gitme zamanı"* bildirimi gönderilir.
-4. **Gecikme Toleranslı Titreşimli Bildirim (`bildirim_servisi.dart`):** İlaç ertelendiğinde kullanıcının belirlediği süre (varsayılan 15 dk) sonra özel titreşim deseniyle (`[0, 400, 200, 400] ms`) tekrar uyarı verir.
-5. **Yaşlı Dostu Erişilebilirlik Paketi (Büyük Yazı Modu + Türkçe TTS):** Tek anahtarla tüm arayüzdeki metinleri %22 büyüten ve yüksek kontrastlı temaya geçen mod + her dozu veya tüm günü Türkçe sesli okuma.
-6. **Tek Tıkla Doktor / Acil Bakıcı Özet Raporu (`rapor_paylasim_servisi.dart`):** Aktif ilaçlar, kritik stok/SKT uyarıları, yan etki günlüğü ve acil bakıcı telefonunu derleyip tek dokunuşla paylaşır.
+Proje, yönergede istenen en az 3 özgün özellik şartını aşarak **7 yaratıcı iş akışı** sunmaktadır:
+1. **OCR + Regex + Bulanık Eşleştirme ile Akıllı Kutu Ayrıştırma (`ocr_ayristirma_servisi.dart`):** Kutu fotoğrafından okunan ham metni Regex ve **Levenshtein yakın eşleştirme** (`PAR0L` → `Parol`, `ARVFLES` → `Arveles`, `20 tb`, `500\nmg`) ile işler; ayrıca elle yazarken otomatik tamamlama önerileri sunar.
+2. **Offline Türkiye İlaç Bilgi Bankası & Akıllı Dijital Prospektüs (`turkiye_ilac_bilgi_bankasi.dart`, `ilac_detay_ekrani.dart`):** Sağlık Bakanlığı İTS API'si halka açık olmadığı için uygulama içine gömülü **90+ temel ilaç / 200+ marka ve alternatif ad** içeren çevrimdışı bilgi bankası eklendi. Kutu okutulduğunda veya listeden ilaca dokunulduğunda *etken madde, ne işe yarar, aç/tok, alım şekli, önerilen saatler, günlük maks. doz, doz atlanırsa, besin/alkol etkileşimi, araç kullanımı rozeti, hamilelik/emzirme notu, kimler dikkat etmeli, yaygın yan etkiler ve saklama koşulu* otomatik açılır ve **tek tuşla sesli (TTS)** dinlenebilir.
+3. **Anlık Yerel İlaç Etkileşim & Aç/Tok Çakışma Motoru (`etkilesim_motoru.dart`):** İnternet gerektirmeyen yerel kural motoru ile yeni ilaç eklenirken kan sulandırıcı + NSAİİ ağrı kesici, tiroid + mineral emilim etkileşimi, parasetamol çift kullanım riski, aynı saatteki Aç/Tok çakışmaları ve geçmiş SKT durumları anında tespit edilip kırmızı/turuncu kartlarla uyarılır.
+4. **Akıllı Stok Takibi & Son 3 Tablet Eczane Uyarısı:** Her "İçildi" işaretinde stok 1 düşer, kalan gün tahmin edilir; son 3 tablete inildiğinde anında *"Eczaneye gitme zamanı"* bildirimi gönderilir.
+5. **Gecikme Toleranslı Titreşimli Bildirim (`bildirim_servisi.dart`):** İlaç ertelendiğinde kullanıcının belirlediği süre (varsayılan 15 dk) sonra özel titreşim deseniyle (`[0, 400, 200, 400] ms`) tekrar uyarı verir.
+6. **Yaşlı Dostu Erişilebilirlik Paketi (Büyük Yazı Modu + Türkçe TTS):** Tek anahtarla tüm arayüzdeki metinleri %22 büyüten ve yüksek kontrastlı temaya geçen mod + her dozu, tüm günü veya prospektüs özetini Türkçe sesli okuma.
+7. **Tek Tıkla Doktor / Acil Bakıcı Özet Raporu (`rapor_paylasim_servisi.dart`):** Aktif ilaçlar, kritik stok/SKT uyarıları, yan etki günlüğü ve acil bakıcı telefonunu derleyip tek dokunuşla paylaşır.
 
 ---
 
@@ -99,6 +100,8 @@ Ders yönergesine uygun olarak proje geliştirme sürecinde yapay zeka desteğin
   - Türkiye'deki ilaç kutusu formatlarına özel **OCR Regex desenleri** (SKT/EXP `AA/YYYY`, `GG.AA.YYYY`, `mg/mcg/IU`, `Film Kaplı Tablet` ayrıştırmaları),
   - Türkiye'de yaygın kullanılan ilaçlara (Coraspin, Arveles, Majezik, Parol, Levotiron, Ferro vb.) göre oluşturulan **yerel etkileşim ve 30 dk içi Aç/Tok çakışma kural motoru**,
   - Android 14+ cihazlarda `SCHEDULE_EXACT_ALARM` izni kapalı olduğunda uygulamanın çökmesini önleyen **`exactAllowWhileIdle` -> `inexactAllowWhileIdle` geri dönüş (fallback)** bildirim mekanizması,
+  - GitHub Actions derleme sırasında karşılaşılan gerçek uyumluluk sorunlarının giderilmesi (`flutter_tts` 4.2.5'in `compileSdk 36` / `minSdk 24` ve Kotlin K2 `FileAnalysisException` hatası nedeniyle kararlı `4.2.2` sürümüne sabitlenmesi, `AGP 8.7.3`, `Gradle 8.9`, `Kotlin 2.1.20` ve `NDK 27.0.12077973` yapılandırması),
+  - Gerçek telefon testi sonrasında kamera OCR'ın yalnızca ilaç adını alması üzerine çevrimdışı **Türkiye İlaç Bilgi Bankası**, **Levenshtein bulanık eşleştirme** ve **Akıllı Dijital Prospektüs** ekranının eklenmesi,
   - Tüm kodun satır satır incelenmesi, Türkçe alan/fonksiyon isimlendirmesi, birim testlerin (`ocr_ayristirma_test.dart`, `etkilesim_motoru_test.dart`) doğrulanması ve gerçek Android cihaz üzerinde APK testleri.
 
 ---
@@ -109,5 +112,5 @@ Proje kaynak kodları 2 kişilik görev dağılımına göre açıkça ayrılmı
 
 | Grup Üyesi | Sorumluluk Alanı | Geliştirdiği / Sorumlu Olduğu Dosyalar |
 | :--- | :--- | :--- |
-| **1. Üye:** `[Ad Soyad]` | **Veri, İş Mantığı & Donanım Servisleri (Backend & Logic)** | `lib/models/*`, `lib/database/veritabani_yardimcisi.dart`, `lib/services/ocr_ayristirma_servisi.dart`, `lib/services/etkilesim_motoru.dart`, `lib/services/bildirim_servisi.dart`, `lib/services/sesli_okuma_servisi.dart`, `lib/services/ayarlar_servisi.dart`, `lib/services/rapor_paylasim_servisi.dart`, `test/*`, `.github/workflows/build_apk.yml` |
-| **2. Üye:** `[Ad Soyad]` | **Arayüz, Ekranlar & Kullanıcı Deneyimi (Frontend & UX)** | `lib/theme/uygulama_temasi.dart`, `lib/widgets/*`, `lib/screens/bugun_ekrani.dart`, `lib/screens/tarayici_ve_ilaclar_ekrani.dart`, `lib/screens/stok_ve_analiz_ekrani.dart`, `lib/screens/ayarlar_ekrani.dart`, `lib/main.dart`, form doğrulamaları, yaşlı dostu erişilebilirlik ve APK saha testleri |
+| **1. Üye:** `[Ad Soyad]` | **Veri, İş Mantığı & Donanım Servisleri (Backend & Logic)** | `lib/models/*`, `lib/data/turkiye_ilac_bilgi_bankasi.dart`, `lib/database/veritabani_yardimcisi.dart`, `lib/services/*` (OCR+Regex, Etkileşim Motoru, Bildirim, TTS, Ayarlar, Rapor), `test/*`, `.github/workflows/build_apk.yml` |
+| **2. Üye:** `[Ad Soyad]` | **Arayüz, Ekranlar & Kullanıcı Deneyimi (Frontend & UX)** | `lib/theme/uygulama_temasi.dart`, `lib/widgets/*`, `lib/screens/*` (4 ana ekran + `ilac_detay_ekrani.dart`), `lib/main.dart`, form doğrulamaları, yaşlı dostu erişilebilirlik ve APK saha testleri |

@@ -14,8 +14,11 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../data/turkiye_ilac_bilgi_bankasi.dart';
 import '../models/etkilesim_uyari_modeli.dart';
+import '../models/ilac_bilgi_modeli.dart';
 import '../models/ilac_modeli.dart';
+import '../screens/ilac_detay_ekrani.dart';
 import '../services/etkilesim_motoru.dart';
 import '../services/ocr_ayristirma_servisi.dart';
 import '../theme/uygulama_temasi.dart';
@@ -62,6 +65,15 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
   /// Form değiştikçe güncellenen anlık etkileşim/çakışma/SKT uyarı listesi.
   List<EtkilesimUyariModeli> _anlikUyarilar = [];
 
+  /// İlaç adı yazılırken bilgi bankasından gelen otomatik tamamlama önerileri.
+  List<IlacBilgiModeli> _oneriler = [];
+
+  /// OCR veya öneri listesinden seçilen ilacın tam prospektüs kaydı (varsa).
+  IlacBilgiModeli? _seciliBilgi;
+
+  /// Programatik doldurma sırasında öneri listesinin tekrar açılmasını önler.
+  bool _otomatikDolduruluyor = false;
+
   bool get _duzenlemeModu => widget.duzenlenecekIlac != null;
 
   @override
@@ -69,24 +81,32 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     super.initState();
     final ilac = widget.duzenlenecekIlac;
     final ocr = widget.ocrSonucu;
+    final bilgi = ocr?.ilacBilgisi;
+    _seciliBilgi = bilgi;
 
-    // Düzenleme modunda mevcut veriyi, OCR modunda taranan veriyi alanlara doldur
+    // Düzenleme modunda mevcut veriyi, OCR + Bilgi Bankası modunda tüm eşleşen
+    // alanları otomatik olarak forma doldur
     _adKontrol = TextEditingController(
       text: ilac?.ilacAdi ?? ocr?.ilacAdi ?? '',
     );
     _etkenMaddeKontrol = TextEditingController(
-      text: ilac?.etkenMadde ?? ocr?.etkenMadde ?? '',
+      text: ilac?.etkenMadde ?? ocr?.etkenMadde ?? bilgi?.etkenMadde ?? '',
     );
     _dozKontrol = TextEditingController(
-      text: ilac?.dozMiktari ?? ocr?.dozMiktari ?? '500 mg',
+      text: ilac?.dozMiktari ?? ocr?.dozMiktari ?? bilgi?.varsayilanDoz ?? '500 mg',
     );
-    final baslangicTablet = ilac?.toplamTablet ?? ocr?.toplamTablet ?? 20;
+    final baslangicTablet = ilac?.toplamTablet ??
+        ocr?.toplamTablet ??
+        bilgi?.varsayilanTabletAdedi ??
+        20;
     _toplamTabletKontrol =
         TextEditingController(text: baslangicTablet.toString());
     _kalanTabletKontrol = TextEditingController(
       text: (ilac?.kalanTablet ?? baslangicTablet).toString(),
     );
-    _notKontrol = TextEditingController(text: ilac?.notlar ?? '');
+    _notKontrol = TextEditingController(
+      text: ilac?.notlar ?? bilgi?.kisaNot ?? '',
+    );
 
     if (ilac != null) {
       _kullanimKosulu = ilac.kullanimKosulu;
@@ -94,16 +114,71 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       if (_saatler.isEmpty) _saatler = ['09:00'];
       _sktTarihi = ilac.sktTarihi;
       _aktifMi = ilac.aktifMi;
+      _seciliBilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
+        '${ilac.ilacAdi} ${ilac.etkenMadde}',
+      );
     } else if (ocr != null) {
+      // SKT kullanıcı tarafından manuel girilir; ancak taranan yüzde varsa yine aktarılır
       _sktTarihi = ocr.sktTarihi;
+      if (bilgi != null) {
+        _kullanimKosulu = bilgi.kullanimKosulu;
+        if (bilgi.onerilenSaatler.isNotEmpty) {
+          _saatler = List<String>.from(bilgi.onerilenSaatler);
+        }
+      }
     }
 
-    // İlaç adı veya etken madde değiştikçe etkileşim motorunu canlı çalıştır
-    _adKontrol.addListener(_etkilesimleriYenidenHesapla);
+    // İlaç adı değiştikçe hem otomatik tamamlama önerilerini hem etkileşimleri güncelle
+    _adKontrol.addListener(_adDegisti);
     _etkenMaddeKontrol.addListener(_etkilesimleriYenidenHesapla);
 
     // İlk açılışta (özellikle OCR verisiyle geldiğinde) hemen analiz yap
     _etkilesimleriYenidenHesapla();
+  }
+
+  /// Kullanıcı ilaç adını yazdığında bilgi bankasından öneriler getirir.
+  void _adDegisti() {
+    if (!_otomatikDolduruluyor) {
+      final yeniOneriler =
+          TurkiyeIlacBilgiBankasi.onerileriGetir(_adKontrol.text);
+      setState(() {
+        _oneriler = yeniOneriler;
+      });
+    }
+    _etkilesimleriYenidenHesapla();
+  }
+
+  /// Öneri listesinden bir ilaç seçildiğinde formdaki tüm alanları (SKT hariç) doldurur.
+  void _bilgiBankasindanDoldur(IlacBilgiModeli bilgi) {
+    _otomatikDolduruluyor = true;
+    _adKontrol.text = bilgi.ilacAdi;
+    _etkenMaddeKontrol.text = bilgi.etkenMadde;
+    _dozKontrol.text = bilgi.varsayilanDoz;
+    _toplamTabletKontrol.text = bilgi.varsayilanTabletAdedi.toString();
+    _kalanTabletKontrol.text = bilgi.varsayilanTabletAdedi.toString();
+    _notKontrol.text = bilgi.kisaNot;
+    _otomatikDolduruluyor = false;
+
+    setState(() {
+      _seciliBilgi = bilgi;
+      _oneriler = [];
+      _kullanimKosulu = bilgi.kullanimKosulu;
+      if (bilgi.onerilenSaatler.isNotEmpty) {
+        _saatler = List<String>.from(bilgi.onerilenSaatler);
+      }
+    });
+
+    _etkilesimleriYenidenHesapla();
+    FocusScope.of(context).unfocus();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${bilgi.ilacAdi} bilgileri otomatik dolduruldu! Dilerseniz SKT ve saatleri düzenleyebilirsiniz.',
+        ),
+        backgroundColor: UygulamaTemasi.vurguYesil,
+      ),
+    );
   }
 
   @override
@@ -263,27 +338,69 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // OCR taramasıyla gelindiyse kullanıcıya bilgi bandı göster
-            if (widget.ocrSonucu != null)
+            // OCR taraması veya bilgi bankası eşleşmesi bilgi bandı
+            if (widget.ocrSonucu != null || _seciliBilgi != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 14),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: UygulamaTemasi.vurguYesil.withValues(alpha: 0.12),
+                  color: (_seciliBilgi != null
+                          ? UygulamaTemasi.vurguYesil
+                          : UygulamaTemasi.uyariTuruncu)
+                      .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: UygulamaTemasi.vurguYesil),
+                  border: Border.all(
+                    color: _seciliBilgi != null
+                        ? UygulamaTemasi.vurguYesil
+                        : UygulamaTemasi.uyariTuruncu,
+                  ),
                 ),
-                child: const Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(Icons.document_scanner_rounded,
-                        color: UygulamaTemasi.vurguYesil),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Kutu tarama (OCR + Regex) bilgileri otomatik dolduruldu. Lütfen kontrol edip kaydedin.',
-                        style: TextStyle(fontWeight: FontWeight.w600),
-                      ),
+                    Row(
+                      children: [
+                        Icon(
+                          _seciliBilgi != null
+                              ? Icons.verified_rounded
+                              : Icons.document_scanner_rounded,
+                          color: _seciliBilgi != null
+                              ? UygulamaTemasi.vurguYesil
+                              : UygulamaTemasi.uyariTuruncu,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _seciliBilgi != null
+                                ? 'Bilgi bankası ile eşleşti! Etken madde, doz, aç/tok, saatler ve notlar otomatik dolduruldu. SKT bilgisini aşağıdan seçebilirsiniz.'
+                                : 'İlaç yerel bilgi bankasında bulunamadı; yalnızca kutudan okunan bilgiler dolduruldu.',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
                     ),
+                    if (_seciliBilgi != null) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        onPressed: () {
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => IlacDetayEkrani(
+                                ilacBilgisi: _seciliBilgi,
+                                gosterilecekDoz: _dozKontrol.text.trim(),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.menu_book_rounded, size: 18),
+                        label: const Text('Tam Prospektüs & Uyarıları Gör'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -299,12 +416,12 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
               const SizedBox(height: 8),
             ],
 
-            // 1. İlaç Adı (Zorunlu)
+            // 1. İlaç Adı (Zorunlu) + Bilgi Bankası Otomatik Tamamlama
             TextFormField(
               controller: _adKontrol,
               decoration: const InputDecoration(
                 labelText: 'İlaç Adı *',
-                hintText: 'Örn: Parol, Coraspin, Arveles',
+                hintText: 'Örn: Parol, Arveles, Augmentin (yazınca öneri çıkar)',
                 prefixIcon: Icon(Icons.medication_rounded),
               ),
               validator: (deger) {
@@ -314,6 +431,43 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
                 return null;
               },
             ),
+            if (_oneriler.isNotEmpty)
+              Card(
+                elevation: 3,
+                margin: const EdgeInsets.only(top: 6),
+                child: Column(
+                  children: _oneriler
+                      .map(
+                        (oneri) => ListTile(
+                          dense: true,
+                          leading: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: UygulamaTemasi.anaRenk,
+                            size: 20,
+                          ),
+                          title: Text(
+                            '${oneri.ilacAdi} (${oneri.varsayilanDoz})',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${oneri.etkenMadde} • ${oneri.kategori}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Text(
+                            'Doldur',
+                            style: TextStyle(
+                              color: UygulamaTemasi.anaRenk,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                          onTap: () => _bilgiBankasindanDoldur(oneri),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ),
             const SizedBox(height: 12),
 
             // 2. Etken Madde (İsteğe bağlı ama etkileşim motorunu güçlendirir)

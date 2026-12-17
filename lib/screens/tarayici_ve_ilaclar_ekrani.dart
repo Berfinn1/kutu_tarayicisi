@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
+import '../data/turkiye_ilac_bilgi_bankasi.dart';
 import '../database/veritabani_yardimcisi.dart';
 import '../models/etkilesim_uyari_modeli.dart';
 import '../models/ilac_modeli.dart';
@@ -25,6 +26,7 @@ import '../services/ocr_ayristirma_servisi.dart';
 import '../theme/uygulama_temasi.dart';
 import '../widgets/etkilesim_uyari_karti.dart';
 import '../widgets/ilac_form_penceresi.dart';
+import 'ilac_detay_ekrani.dart';
 
 /// 2. Ekran: Akıllı Kutu Tarayıcı ve İlaçlarım CRUD Listesi.
 class TarayiciVeIlaclarEkrani extends StatefulWidget {
@@ -105,17 +107,7 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
 
       if (sonuc == null) return; // Kullanıcı kamera/galeriyi iptal etti
       setState(() => _sonTarama = sonuc);
-
-      if (!sonuc.veriBulunduMu) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Fotoğraftan net yazı okunamadı; formu elle düzenleyebilirsiniz.',
-            ),
-          ),
-        );
-      }
-      await _ilacFormuAc(ocrSonucu: sonuc);
+      await _taramaSonucunuIsle(sonuc);
     } catch (hata) {
       if (!mounted) return;
       setState(() => _taramaYapiliyor = false);
@@ -128,12 +120,67 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
     }
   }
 
-  /// Sınıfta canlı demo yedeği: Örnek bir ilaç kutusu metnini OCR + Regex motorundan
-  /// geçirir ve formu otomatik doldurarak açar (Coraspin varsa etkileşim uyarısı gösterir!).
+  /// OCR taraması bittiğinde bilgi bankasında eşleşme varsa önce tüm prospektüs
+  /// bilgilerini gösteren İlaç Bilgi Kartı'nı açar; kullanıcı "İlaçlarıma Ekle"
+  /// derse dolu formu açar. Eşleşme yoksa doğrudan formu açar.
+  Future<void> _taramaSonucunuIsle(OcrTaramaSonucu sonuc) async {
+    if (sonuc.bilgiBankasindaBulunduMu) {
+      final ekleOnayi = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => IlacDetayEkrani(
+            ilacBilgisi: sonuc.ilacBilgisi,
+            fotografYolu: sonuc.fotografYolu,
+            eklemeModu: true,
+            gosterilecekDoz: sonuc.dozMiktari,
+            gosterilecekAdet: sonuc.toplamTablet,
+          ),
+        ),
+      );
+      if (ekleOnayi == true && mounted) {
+        await _ilacFormuAc(ocrSonucu: sonuc);
+      }
+      return;
+    }
+
+    if (!sonuc.veriBulunduMu && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Fotoğraftan net yazı okunamadı; formu elle düzenleyebilirsiniz.',
+          ),
+        ),
+      );
+    }
+    await _ilacFormuAc(ocrSonucu: sonuc);
+  }
+
+  /// Sınıfta canlı demo yedeği: Örnek bir ilaç kutusu metnini OCR + Bilgi Bankası
+  /// motorundan geçirir ve önce prospektüs kartını, ardından etkileşim uyarılı formu açar.
   Future<void> _ornekKutuSimuleEt() async {
     final sonuc = OcrAyristirmaServisi.ornek.ornekKutuSimuleEt();
     setState(() => _sonTarama = sonuc);
-    await _ilacFormuAc(ocrSonucu: sonuc);
+    await _taramaSonucunuIsle(sonuc);
+  }
+
+  /// Kayıtlı bir ilacın Akıllı Prospektüs (Bilgi Kartı) ekranını açar.
+  void _ilacDetayiniAc(IlacModeli ilac) {
+    final bilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
+      '${ilac.ilacAdi} ${ilac.etkenMadde}',
+    );
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => IlacDetayEkrani(
+          ilacBilgisi: bilgi,
+          kayitliIlac: ilac,
+          onDuzenle: () {
+            Navigator.pop(context);
+            _ilacFormuAc(duzenlenecek: ilac);
+          },
+        ),
+      ),
+    );
   }
 
   /// İlaç Ekleme veya Düzenleme formunu açar; kaydedilirse SQLite ve bildirimleri günceller.
@@ -288,7 +335,7 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'İlaç kutusunu kameraya okutun; ML Kit + Regex motoru ilaç adı, doz (mg), tablet sayısı ve SKT bilgisini otomatik doldursun.',
+                          'İlaç kutusunun ön yüzünü kameraya okutun; OCR + Türkiye İlaç Bilgi Bankası etken madde, kullanım amacı, aç/tok, saatler, uyarılar ve yan etkileri otomatik getirsin.',
                           style: TextStyle(fontSize: 13.5),
                         ),
                         const SizedBox(height: 12),
@@ -423,9 +470,12 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                 else
                   ...liste.map(
                     (ilac) => Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => _ilacDetayiniAc(ilac),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
@@ -465,6 +515,14 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                                         ),
                                     ],
                                   ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Prospektüs Bilgisi',
+                                  icon: const Icon(
+                                    Icons.menu_book_rounded,
+                                    color: UygulamaTemasi.anaRenk,
+                                  ),
+                                  onPressed: () => _ilacDetayiniAc(ilac),
                                 ),
                                 IconButton(
                                   tooltip: 'Düzenle',
@@ -537,6 +595,7 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                           ],
                         ),
                       ),
+                    ),
                     ),
                   ),
               ],

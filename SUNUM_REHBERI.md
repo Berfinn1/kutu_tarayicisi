@@ -26,13 +26,14 @@ Bu rehber, sunumdan önce 20 dakika göz atarak projedeki her teknik kararı öz
 3. **Coraspin** kartında **İçtim** butonuna basın -> Stok `3`'ten `2`'ye düşer ve anında kırmızı **"Eczaneye gitme zamanı!"** bildirimi + uyarı barı çıkar!
 4. **Parol** kartında **15 dk** (Ertele) butonuna basın -> Gecikme toleranslı titreşimli bildirim kurulduğunu gösterin.
 
-### Adım 3 — Ekran 2: OCR Kutu Tarayıcı + Anlık İlaç Etkileşim Şovu! (90 sn)
+### Adım 3 — Ekran 2: OCR + Dijital Prospektüs + Anlık İlaç Etkileşim Şovu! (90 sn)
 1. **Tara & İlaç** sekmesine geçin.
-2. Yanınızdaki gerçek ilaç kutusunu **Kameradan Tara** ile okutun (sınıfta ışık loşsa hemen **Örnek Kutu Metniyle OCR & Etkileşim Test Et** butonuna basın!).
-3. **EN ETKİLEYİCİ AN:** Örnek kutu (Arveles 25 mg) okunduğunda form otomatik dolar (*Ad: Arveles, Doz: 25 mg, Adet: 20, SKT: 30.11.2027*) **VE ANINDA KIRMIZI UYARI ÇIKAR:**
+2. Yanınızdaki gerçek ilaç kutusunun ön yüzünü **Kameradan Tara** ile okutun (sınıfta ışık loşsa **Örnek Kutu Metniyle OCR & Etkileşim Test Et** butonuna basın!).
+3. **1. ETKİLEYİCİ AN (Akıllı Prospektüs):** Kutu okunur okunmaz **İlaç Bilgi Kartı** açılır — *ne işe yarar, aç/tok, maks. doz, araç kullanımı, besin/alkol uyarısı, yan etkiler, saklama koşulu* hepsi otomatik gelir! **Bilgileri Sesli Dinle**'ye basıp 2 saniye dinletin, ardından **"Bu Bilgilerle İlaçlarıma Ekle"** deyin.
+4. **2. ETKİLEYİCİ AN (Anlık Etkileşim):** Form tüm alanlarla dolu açılır **VE ANINDA KIRMIZI UYARI ÇIKAR:**
    > **`İLAÇ ETKİLEŞİMİ: Kan Sulandırıcı + Ağrı Kesici (NSAİİ) Riski (Coraspin)`**
-4. Ayrıca kullanım koşulunu **Aç Karnına** ve saati **09:00** yaparsanız aynı anda **Aç/Tok Saat Çakışması** uyarısını da canlı gösterebilirsiniz!
-5. İlacı kaydedip listede **Düzenle** ve **Sil** (CRUD) işlemlerini kısaca gösterin.
+5. Ayrıca kullanım koşulunu **Aç Karnına** ve saati **09:00** yaparsanız aynı anda **Aç/Tok Saat Çakışması** uyarısını da canlı gösterebilirsiniz!
+6. İlacı kaydedip listede bir ilaca dokunarak prospektüsünü açın, **Düzenle** ve **Sil** (CRUD) işlemlerini kısaca gösterin.
 
 ### Adım 4 — Ekran 3: Stok, SKT, Yan Etki Günlüğü & Doktor Raporu (60 sn)
 1. **Stok & Not** sekmesinde kırmızı kritik stok kartında **+ Kutu** butonuna basıp stoğun yenilendiğini gösterin.
@@ -55,9 +56,10 @@ Bu rehber, sunumdan önce 20 dakika göz atarak projedeki her teknik kararı öz
 | :--- | :--- |
 | **Veriler nerede ve nasıl saklanıyor?** | `sqflite` ile cihazda `kutu_tarayici_pro.db` SQLite dosyasında 3 tabloda (`ilaclar`, `doz_kayitlari`, `yan_etkiler`) saklanıyor. Ayarlar (Büyük Yazı Modu, gecikme süresi, bakıcı tel) ise `shared_preferences` içinde tutuluyor. |
 | **İlaç ekle / sil / güncelle hangi fonksiyonlarla çalışıyor?** | `lib/database/veritabani_yardimcisi.dart` dosyasındaki Singleton `VeritabaniYardimcisi.ornek` üzerinden `ilacEkle()`, `tumIlaclariGetir()`, `ilacGuncelle()`, `ilacSil()` ve yan etkiler için `yanEtkiEkle()`, `yanEtkiGuncelle()`, `yanEtkiSil()` fonksiyonları çalışır. |
-| **OCR internet gerektiriyor mu? Metni nasıl ayrıştırıyorsunuz?** | Hayır, `google_mlkit_text_recognition` tamamen cihaz içinde (offline) çalışır. Okunan ham metin `lib/services/ocr_ayristirma_servisi.dart` içindeki `metniAyristir()` fonksiyonunda Regex desenleriyle doz (`mg/mcg/IU`), tablet adedi ve SKT (`GG.AA.YYYY`, `AA/YYYY`) alanlarına ayrılır. |
+| **OCR internet gerektiriyor mu? Metni nasıl ayrıştırıyorsunuz?** | Hayır, `google_mlkit_text_recognition` tamamen cihaz içinde (offline) çalışır. Okunan ham metin `ocr_ayristirma_servisi.dart` içinde Regex + `turkiye_ilac_bilgi_bankasi.dart` **Levenshtein bulanık eşleştirme** (`PAR0L` → `Parol`) ile eşleştirilir ve tüm prospektüs bilgileri otomatik doldurulur. |
+| **Neden barkod/İTS yerine OCR + yerel bilgi bankası kullandınız?** | İTS karekodu içinde ilaç adı değil yalnızca sayısal GTIN kodu bulunur ve Sağlık Bakanlığı İTS API'si halka açık değildir. Aynı ilacın 20'lik ve 30'luk kutusunun barkodu bile farklı olduğundan OCR ile kutu adını okuyup yerel bilgi bankasından eşleştirmek hem tüm kutu boylarında hem de internetsiz %100 çalışır. |
 | **İlaç etkileşim motoru nasıl çalışıyor?** | `lib/services/etkilesim_motoru.dart` içindeki `EtkilesimMotoru.analizEt()` fonksiyonu, aday ilacın adı ve etken maddesini mevcut aktif ilaçlarla kıyaslar (Kan sulandırıcı+NSAİİ, Tiroid+Mineral, Çift Parasetamol), aynı zamanda 30 dakika içindeki Aç/Tok çakışmalarını ve SKT'yi denetler. |
-| **Geliştirme sırasında karşılaştığınız teknik bir zorluk oldu mu?** *(Çok güçlü savunma hikayesi!)* | Evet, `flutter_local_notifications` v18 paketi `java.time` kullandığı için Android `build.gradle` dosyasında `coreLibraryDesugaringEnabled = true` ve `desugar_jdk_libs:2.1.4` eklememiz gerekti. Ayrıca Android 14+ cihazlarda `SCHEDULE_EXACT_ALARM` izni kapalı olursa uygulama çökmesin diye `bildirim_servisi.dart` içinde `exactAllowWhileIdle` başarısız olursa `inexactAllowWhileIdle` moduna geçen güvenli bir fallback yazdık. |
+| **Geliştirme sırasında karşılaştığınız teknik bir zorluk oldu mu?** *(Çok güçlü savunma hikayesi!)* | Evet! 1) `flutter_local_notifications` v18 için Android `build.gradle`'da `coreLibraryDesugaringEnabled = true` açtık ve Android 14+ için `exactAllowWhileIdle` → `inexactAllowWhileIdle` fallback yazdık. 2) GitHub Actions APK derlemesinde `flutter_tts 4.2.5` paketi `compileSdk 36 / minSdk 24` istedi ve Kotlin K2 derleyicisinde `FileAnalysisException` verdi; `flutter_tts: 4.2.2`'ye sabitleyip `AGP 8.7.3`, `Gradle 8.9`, `Kotlin 2.1.20` ve `NDK 27.0.12077973` ile çözdük. 3) Gerçek telefon testinde OCR'ın yalnızca kutu adını aldığını görüp 90+ ilaçlık offline **Türkiye İlaç Bilgi Bankası** ve **Akıllı Prospektüs** ekranını ekledik. |
 
 ### 2. Kişi (Arayüz, Ekranlar & UX) İçin Sorular
 

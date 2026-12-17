@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../data/turkiye_ilac_bilgi_bankasi.dart';
 import '../database/veritabani_yardimcisi.dart';
 import '../models/doz_kaydi_modeli.dart';
 import '../models/ilac_modeli.dart';
@@ -22,6 +23,7 @@ import '../services/ayarlar_servisi.dart';
 import '../services/bildirim_servisi.dart';
 import '../services/sesli_okuma_servisi.dart';
 import '../theme/uygulama_temasi.dart';
+import 'ilac_detay_ekrani.dart';
 
 /// Tek bir günlük doz satırını (ilaç + saat + mevcut durum) bir arada tutan yardımcı sınıf.
 class _GunlukDozOgesi {
@@ -313,6 +315,20 @@ class _BugunEkraniState extends State<BugunEkrani> {
                           saat: oge.saat,
                           durum: oge.durum,
                         ),
+                        onDetayAc: () {
+                          final bilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
+                            '${oge.ilac.ilacAdi} ${oge.ilac.etkenMadde}',
+                          );
+                          Navigator.push<void>(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => IlacDetayEkrani(
+                                ilacBilgisi: bilgi,
+                                kayitliIlac: oge.ilac,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ),
                 ],
@@ -408,6 +424,7 @@ class _DozKarti extends StatelessWidget {
   final VoidCallback onIcildi;
   final VoidCallback onErtele;
   final VoidCallback onSesliOku;
+  final VoidCallback onDetayAc;
 
   const _DozKarti({
     required this.oge,
@@ -415,6 +432,7 @@ class _DozKarti extends StatelessWidget {
     required this.onIcildi,
     required this.onErtele,
     required this.onSesliOku,
+    required this.onDetayAc,
   });
 
   @override
@@ -466,31 +484,34 @@ class _DozKarti extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${oge.ilac.ilacAdi} (${oge.ilac.dozMiktari})',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          decoration:
-                              icildi ? TextDecoration.lineThrough : null,
+                  child: InkWell(
+                    onTap: onDetayAc,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${oge.ilac.ilacAdi} (${oge.ilac.dozMiktari})',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            decoration:
+                                icildi ? TextDecoration.lineThrough : null,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${oge.ilac.kullanimKosulu} • Kalan: ${oge.ilac.kalanTablet} tablet',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: oge.ilac.kritikStokMu
-                              ? UygulamaTemasi.tehlikeKirmizi
-                              : Colors.grey.shade700,
-                          fontWeight: oge.ilac.kritikStokMu
-                              ? FontWeight.w700
-                              : FontWeight.w500,
+                        Text(
+                          '${oge.ilac.kullanimKosulu} • Kalan: ${oge.ilac.kalanTablet} tablet',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: oge.ilac.kritikStokMu
+                                ? UygulamaTemasi.tehlikeKirmizi
+                                : Colors.grey.shade700,
+                            fontWeight: oge.ilac.kritikStokMu
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 Chip(
