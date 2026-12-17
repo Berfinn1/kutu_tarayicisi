@@ -197,7 +197,14 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                 children: [
                   // 1. DOKTOR / ACİL BAKICI ÖZET RAPORU KARTI
                   Card(
-                    color: UygulamaTemasi.anaRenk.withValues(alpha: 0.08),
+                    color: const Color(0xFFE8F4F5),
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: UygulamaTemasi.anaRenk.withValues(alpha: 0.30),
+                      ),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
@@ -243,14 +250,22 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: UygulamaTemasi.anaRenk,
                                     foregroundColor: Colors.white,
+                                    iconColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                   ),
                                   onPressed: () =>
                                       RaporPaylasimServisi.raporuPaylas(
                                     ilaclar: _ilaclar,
                                     yanEtkiler: _yanEtkiler,
                                   ),
-                                  icon: const Icon(Icons.share_rounded),
-                                  label: const Text('Raporu Paylaş'),
+                                  icon: const Icon(Icons.share_rounded, size: 18),
+                                  label: const Text(
+                                    'Raporu Paylaş',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ],

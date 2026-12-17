@@ -14,7 +14,6 @@
 
 import 'package:flutter/material.dart';
 
-import 'database/veritabani_yardimcisi.dart';
 import 'screens/ayarlar_ekrani.dart';
 import 'screens/bugun_ekrani.dart';
 import 'screens/stok_ve_analiz_ekrani.dart';
@@ -34,16 +33,8 @@ Future<void> main() async {
   // 2. Bildirim sistemini ve Türkiye saat dilimini hazırla
   await BildirimServisi.ornek.baslat();
 
-  // 3. Uygulama telefonda ilk kez açılıyorsa kullanıcının boş ekran görmemesi için
-  // gerçekçi örnek ilaç ve yan etki verilerini tek seferlik yükle
-  if (!AyarlarServisi.ornek.ilkAcilisTamamlandi) {
-    final mevcutlar = await VeritabaniYardimcisi.ornek.tumIlaclariGetir();
-    if (mevcutlar.isEmpty) {
-      await VeritabaniYardimcisi.ornek.demoVerileriYukle();
-    }
-    await AyarlarServisi.ornek.ilkAcilisiIsaretle();
-  }
-
+  // 3. İlk açılışta her kullanıcı kendi kişisel bilgilerini ve ilaçlarını
+  // sıfırdan girebilsin diye uygulama temiz/boş veri ile başlatılır.
   runApp(const KutuTarayiciProUygulamasi());
 }
 

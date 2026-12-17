@@ -99,6 +99,14 @@ EXP 06/29
       expect(oneriler.first.ilacAdi, 'Parol');
     });
 
+    test('Nitrofurantoin / Piyeloseptyl kutusu bilgi bankasindan eslesir', () {
+      final sonuc = OcrAyristirmaServisi.metniAyristir('Nitrofurantoin 50 mg');
+      expect(sonuc.bilgiBankasindaBulunduMu, isTrue);
+      expect(sonuc.etkenMadde, 'Nitrofurantoin');
+      expect(sonuc.dozMiktari, '50 mg');
+      expect(sonuc.ilacBilgisi!.kullanimKosulu, 'Tok Karnına');
+    });
+
     test('Bos metinde uygulama cokmeden bos sonuc dondurur', () {
       final sonuc = OcrAyristirmaServisi.metniAyristir('   ');
       expect(sonuc.veriBulunduMu, isFalse);

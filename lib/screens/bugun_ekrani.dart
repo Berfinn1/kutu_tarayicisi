@@ -194,7 +194,13 @@ class _BugunEkraniState extends State<BugunEkrani> {
   }
 
   /// Bugünün tüm bekleyen dozlarını tek dokunuşla Türkçe sesli özetler.
-  Future<void> _tumGunuSesliOku() async {
+  /// Şu anda zaten sesli okuma yapılıyorsa okumayı anında durdurur.
+  Future<void> _tumGunuSesliOkuVeyaDurdur() async {
+    if (SesliOkumaServisi.ornek.okuyorMu) {
+      await SesliOkumaServisi.ornek.durdur();
+      return;
+    }
+
     if (_bugunkuDozlar.isEmpty) {
       await SesliOkumaServisi.ornek.metinOku(
         'Bugün için planlanmış ilaç dozunuz bulunmuyor.',
@@ -238,14 +244,6 @@ class _BugunEkraniState extends State<BugunEkrani> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Bugün • Doz Takvimi'),
-        actions: [
-          // Tüm günü sesli okuma erişilebilirlik butonu
-          IconButton(
-            tooltip: 'Tüm Günü Sesli Oku',
-            icon: const Icon(Icons.volume_up_rounded),
-            onPressed: _tumGunuSesliOku,
-          ),
-        ],
       ),
       body: _yukleniyor
           ? const Center(child: CircularProgressIndicator())
@@ -254,13 +252,13 @@ class _BugunEkraniState extends State<BugunEkrani> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Üst Günlük İlerleme Özet Kartı
+                  // Üst Günlük İlerleme Özet Kartı (tek "Günü Oku / Durdur" butonu ile)
                   _GunlukOzetKarti(
                     tarihMetin: bugunMetin,
                     icilenSayisi: icilen,
                     toplamSayisi: toplam,
                     oran: oran,
-                    onSesliOku: _tumGunuSesliOku,
+                    onSesliOkuVeyaDurdur: _tumGunuSesliOkuVeyaDurdur,
                   ),
                   const SizedBox(height: 14),
 
@@ -294,6 +292,7 @@ class _BugunEkraniState extends State<BugunEkrani> {
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: UygulamaTemasi.anaRenk,
                                 foregroundColor: Colors.white,
+                                iconColor: Colors.white,
                               ),
                               onPressed: widget.onIlacEkleyeGit,
                               icon: const Icon(Icons.qr_code_scanner_rounded),
@@ -310,11 +309,17 @@ class _BugunEkraniState extends State<BugunEkrani> {
                         ertelemeDakika: ertelemeDk,
                         onIcildi: () => _dozIcildiIsaretle(oge),
                         onErtele: () => _dozErtele(oge),
-                        onSesliOku: () => SesliOkumaServisi.ornek.dozBilgisiOku(
-                          ilac: oge.ilac,
-                          saat: oge.saat,
-                          durum: oge.durum,
-                        ),
+                        onSesliOku: () async {
+                          if (SesliOkumaServisi.ornek.okuyorMu) {
+                            await SesliOkumaServisi.ornek.durdur();
+                            return;
+                          }
+                          await SesliOkumaServisi.ornek.dozBilgisiOku(
+                            ilac: oge.ilac,
+                            saat: oge.saat,
+                            durum: oge.durum,
+                          );
+                        },
                         onDetayAc: () {
                           final bilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
                             '${oge.ilac.ilacAdi} ${oge.ilac.etkenMadde}',
@@ -344,14 +349,14 @@ class _GunlukOzetKarti extends StatelessWidget {
   final int icilenSayisi;
   final int toplamSayisi;
   final double oran;
-  final VoidCallback onSesliOku;
+  final VoidCallback onSesliOkuVeyaDurdur;
 
   const _GunlukOzetKarti({
     required this.tarihMetin,
     required this.icilenSayisi,
     required this.toplamSayisi,
     required this.oran,
-    required this.onSesliOku,
+    required this.onSesliOkuVeyaDurdur,
   });
 
   @override
@@ -381,14 +386,35 @@ class _GunlukOzetKarti extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              TextButton.icon(
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.16),
-                ),
-                onPressed: onSesliOku,
-                icon: const Icon(Icons.record_voice_over_rounded, size: 18),
-                label: const Text('Günü Oku'),
+              // Sesli okuma çalışırken otomatik "Durdur" butonuna dönüşür
+              ValueListenableBuilder<bool>(
+                valueListenable: SesliOkumaServisi.ornek.okuyorMuDinleyici,
+                builder: (context, okuyorMu, _) {
+                  return TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      iconColor: Colors.white,
+                      backgroundColor: okuyorMu
+                          ? UygulamaTemasi.tehlikeKirmizi
+                          : Colors.white.withValues(alpha: 0.20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    onPressed: onSesliOkuVeyaDurdur,
+                    icon: Icon(
+                      okuyorMu
+                          ? Icons.stop_circle_rounded
+                          : Icons.record_voice_over_rounded,
+                      size: 18,
+                    ),
+                    label: Text(
+                      okuyorMu ? 'Durdur' : 'Günü Oku',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -578,6 +604,7 @@ class _DozKarti extends StatelessWidget {
                           : UygulamaTemasi.vurguYesil,
                       foregroundColor:
                           icildi ? Colors.grey.shade700 : Colors.white,
+                      iconColor: icildi ? Colors.grey.shade700 : Colors.white,
                     ),
                     onPressed: icildi ? null : onIcildi,
                     icon: Icon(
@@ -597,10 +624,26 @@ class _DozKarti extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton.filledTonal(
-                  tooltip: 'Sesli Oku',
-                  onPressed: onSesliOku,
-                  icon: const Icon(Icons.volume_up_rounded),
+                ValueListenableBuilder<bool>(
+                  valueListenable: SesliOkumaServisi.ornek.okuyorMuDinleyici,
+                  builder: (context, okuyorMu, _) {
+                    return IconButton.filledTonal(
+                      tooltip: okuyorMu ? 'Durdur' : 'Sesli Oku',
+                      style: okuyorMu
+                          ? IconButton.styleFrom(
+                              backgroundColor: UygulamaTemasi.tehlikeKirmizi
+                                  .withValues(alpha: 0.15),
+                              foregroundColor: UygulamaTemasi.tehlikeKirmizi,
+                            )
+                          : null,
+                      onPressed: onSesliOku,
+                      icon: Icon(
+                        okuyorMu
+                            ? Icons.stop_rounded
+                            : Icons.volume_up_rounded,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

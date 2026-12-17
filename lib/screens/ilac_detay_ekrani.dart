@@ -271,10 +271,41 @@ class IlacDetayEkrani extends StatelessWidget {
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _bilgileriSesliOku,
-                      icon: const Icon(Icons.volume_up_rounded),
-                      label: const Text('Bilgileri Sesli Dinle (TTS)'),
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable:
+                          SesliOkumaServisi.ornek.okuyorMuDinleyici,
+                      builder: (context, okuyorMu, _) {
+                        return OutlinedButton.icon(
+                          style: okuyorMu
+                              ? OutlinedButton.styleFrom(
+                                  foregroundColor:
+                                      UygulamaTemasi.tehlikeKirmizi,
+                                  iconColor: UygulamaTemasi.tehlikeKirmizi,
+                                  side: const BorderSide(
+                                    color: UygulamaTemasi.tehlikeKirmizi,
+                                    width: 1.5,
+                                  ),
+                                )
+                              : null,
+                          onPressed: () {
+                            if (okuyorMu) {
+                              SesliOkumaServisi.ornek.durdur();
+                            } else {
+                              _bilgileriSesliOku();
+                            }
+                          },
+                          icon: Icon(
+                            okuyorMu
+                                ? Icons.stop_circle_rounded
+                                : Icons.volume_up_rounded,
+                          ),
+                          label: Text(
+                            okuyorMu
+                                ? 'Sesli Okumayı Durdur'
+                                : 'Bilgileri Sesli Dinle',
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],

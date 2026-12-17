@@ -751,6 +751,44 @@ class TurkiyeIlacBilgiBankasi {
       kisaNot: 'Tedavi sırasında ve sonrasında 48 saat kesinlikle alkol almayınız.',
     ),
     IlacBilgiModeli(
+      ilacAdi: 'Piyeloseptyl (Nitrofurantoin)',
+      alternatifAdlar: [
+        'piyeloseptyl',
+        'piyeloseptil',
+        'nitrofurantoin',
+        'nitrofurantoin 50',
+        'nitrofurantoin 100',
+      ],
+      kategori: _antibiyotik,
+      etkenMadde: 'Nitrofurantoin',
+      varsayilanDoz: '50 mg',
+      form: 'Kapsül',
+      varsayilanTabletAdedi: 30,
+      neIseYarar:
+          'İdrar yolu enfeksiyonlarının (sistit, idrarda yanma ve sık idrara çıkma) tedavisinde ve önlenmesinde kullanılan idrar yolu antibakteriyelidir.',
+      kullanimKosulu: 'Tok Karnına',
+      nasilAlinir:
+          'Emilimi artırmak ve mide bulantısını azaltmak için mutlaka yemekle birlikte veya yemekten hemen sonra bol su (veya süt) ile yutunuz.',
+      onerilenSaatler: ['09:00', '15:00', '21:00'],
+      gunlukMaksDoz:
+          'Doktorunuzun reçetesine göre (genelde yetişkinlerde günde 3–4 kez 50 mg).',
+      besinAlkolUyarisi:
+          'Yemekle birlikte alınmalıdır. Tedavi süresince gün boyu bol su tüketiniz.',
+      aracKullanimi: AracKullanimDurumu.dikkatliOlun,
+      hamilelikEmzirme:
+          'Hamileliğin son dönemlerinde (doğuma yakın) ve emzirirken doktor onayı olmadan kullanılmamalıdır.',
+      kimlerDikkatEtmeli:
+          'Böbrek yetmezliği olanlar, G6PD enzim eksikliği, 1 aydan küçük bebekler ve karaciğer/akciğer hastalığı öyküsü olanlar.',
+      yayginYanEtkiler: [
+        'İdrarın koyu sarı/kahverengiye dönmesi (zararsız)',
+        'Mide bulantısı',
+        'İştahsızlık',
+        'Baş ağrısı',
+      ],
+      kisaNot:
+          'Mutlaka yemekle/tok ve bol su ile alın. İdrarın koyu sarı/kahverengi olması normaldir; kutuyu yarıda kesmeyin.',
+    ),
+    IlacBilgiModeli(
       ilacAdi: 'Suprax',
       alternatifAdlar: ['suprax 400', 'zimaks', 'sefiksim'],
       kategori: _antibiyotik,

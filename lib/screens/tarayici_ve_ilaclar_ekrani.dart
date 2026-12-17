@@ -155,14 +155,6 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
     await _ilacFormuAc(ocrSonucu: sonuc);
   }
 
-  /// Sınıfta canlı demo yedeği: Örnek bir ilaç kutusu metnini OCR + Bilgi Bankası
-  /// motorundan geçirir ve önce prospektüs kartını, ardından etkileşim uyarılı formu açar.
-  Future<void> _ornekKutuSimuleEt() async {
-    final sonuc = OcrAyristirmaServisi.ornek.ornekKutuSimuleEt();
-    setState(() => _sonTarama = sonuc);
-    await _taramaSonucunuIsle(sonuc);
-  }
-
   /// Kayıtlı bir ilacın Akıllı Prospektüs (Bilgi Kartı) ekranını açar.
   void _ilacDetayiniAc(IlacModeli ilac) {
     final bilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
@@ -360,34 +352,42 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: UygulamaTemasi.anaRenk,
                                     foregroundColor: Colors.white,
+                                    iconColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
                                   ),
                                   onPressed: () =>
                                       _kutuTara(ImageSource.camera),
-                                  icon: const Icon(Icons.camera_alt_rounded),
-                                  label: const Text('Kameradan Tara'),
+                                  icon: const Icon(Icons.camera_alt_rounded,
+                                      size: 18),
+                                  label: const Text(
+                                    'Kameradan Tara',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                  ),
                                   onPressed: () =>
                                       _kutuTara(ImageSource.gallery),
-                                  icon: const Icon(Icons.photo_library_rounded),
-                                  label: const Text('Galeriden Seç'),
+                                  icon: const Icon(Icons.photo_library_rounded,
+                                      size: 18),
+                                  label: const Text(
+                                    'Galeriden Seç',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            width: double.infinity,
-                            child: TextButton.icon(
-                              onPressed: _ornekKutuSimuleEt,
-                              icon: const Icon(Icons.science_rounded),
-                              label: const Text(
-                                'Örnek Kutu Metniyle OCR & Etkileşim Test Et',
-                              ),
-                            ),
                           ),
                         ],
 

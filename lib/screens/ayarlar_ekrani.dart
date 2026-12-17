@@ -14,13 +14,10 @@
 
 import 'package:flutter/material.dart';
 
-import '../database/veritabani_yardimcisi.dart';
 import '../services/ayarlar_servisi.dart';
-import '../services/bildirim_servisi.dart';
-import '../services/sesli_okuma_servisi.dart';
 import '../theme/uygulama_temasi.dart';
 
-/// 4. Ekran: Erişilebilirlik, Bildirim Ayarları, Acil Bakıcı ve Demo Araçları.
+/// 4. Ekran: Erişilebilirlik, Bildirim Ayarları ve Acil Bakıcı Bilgileri.
 class AyarlarEkrani extends StatefulWidget {
   final VoidCallback onVeriDegisti;
 
@@ -70,35 +67,6 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Hasta ve acil bakıcı bilgileri kaydedildi.'),
-        backgroundColor: UygulamaTemasi.vurguYesil,
-      ),
-    );
-  }
-
-  /// Canlı sunumda 5 saniye sonra gerçek titreşimli Android bildirimi gönderir.
-  Future<void> _testBildirimiGonder() async {
-    await BildirimServisi.ornek.demoTestBildirimiGonder(saniye: 5);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          '5 saniye sonra titreşimli test bildirimi gelecek! (Ekran açık veya kapalı olabilir)',
-        ),
-        backgroundColor: UygulamaTemasi.anaRenk,
-      ),
-    );
-  }
-
-  /// Demo ilaç ve yan etki kayıtlarını veritabanına ekler.
-  Future<void> _demoVeriYukle() async {
-    await VeritabaniYardimcisi.ornek.demoVerileriYukle();
-    widget.onVeriDegisti();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          '4 örnek ilaç (kritik stok & yaklaşan SKT dahil) ve 2 yan etki yüklendi.',
-        ),
         backgroundColor: UygulamaTemasi.vurguYesil,
       ),
     );
@@ -242,6 +210,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: UygulamaTemasi.anaRenk,
                         foregroundColor: Colors.white,
+                        iconColor: Colors.white,
                       ),
                       onPressed: _bakiciBilgileriniKaydet,
                       icon: const Icon(Icons.save_rounded),
@@ -254,67 +223,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ),
           const SizedBox(height: 12),
 
-          // 4. CANLI DEMO VE DONANIM TEST ARAÇLARI
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.play_circle_outline_rounded,
-                          color: UygulamaTemasi.anaRenk),
-                      SizedBox(width: 8),
-                      Text(
-                        'Donanım Test & Canlı Demo Araçları',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: UygulamaTemasi.uyariTuruncu,
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: _testBildirimiGonder,
-                      icon: const Icon(Icons.notifications_active_rounded),
-                      label: const Text('Test Bildirimi Gönder (5 sn sonra)'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: () => SesliOkumaServisi.ornek.metinOku(
-                        'KutuTarayıcı Pro sesli okuma testi başarılı. İlaçlarınızı düzenli kullanmayı unutmayın.',
-                      ),
-                      icon: const Icon(Icons.volume_up_rounded),
-                      label: const Text('Türkçe Sesli Okuma (TTS) Test Et'),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      onPressed: _demoVeriYukle,
-                      icon: const Icon(Icons.dataset_rounded),
-                      label: const Text('Örnek Demo İlaçları Yükle'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // 5. PROJE KÜNYESİ
+          // 4. PROJE KÜNYESİ
           const Card(
             child: ListTile(
               leading: Icon(Icons.school_rounded, color: UygulamaTemasi.anaRenk),
