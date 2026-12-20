@@ -19,62 +19,56 @@ class SesliOkumaServisi {
   static final SesliOkumaServisi ornek = SesliOkumaServisi._dahili();
   SesliOkumaServisi._dahili();
 
-  final FlutterTts _tts = FlutterTts();
-  bool _dinleyicilerKuruldu = false;
+  FlutterTts _tts = FlutterTts();
 
   /// Şu anda sesli okuma yapılıyorsa true, durduğunda/bittiğinde false olur.
-  /// "Günü Oku / Durdur" gibi butonlar bu dinleyici ile otomatik güncellenir.
   final ValueNotifier<bool> okuyorMuDinleyici = ValueNotifier<bool>(false);
 
   /// Anlık okuma durumunu döndürür.
   bool get okuyorMu => okuyorMuDinleyici.value;
 
-  /// TTS motorunu Türkçe dilinde ve yaşlı dostu sakin hızda yapılandırır.
-  Future<void> _hazirla() async {
-    try {
-      if (!_dinleyicilerKuruldu) {
-        _tts.setStartHandler(() {
-          okuyorMuDinleyici.value = true;
-        });
-        _tts.setCompletionHandler(() {
-          okuyorMuDinleyici.value = false;
-        });
-        _tts.setCancelHandler(() {
-          okuyorMuDinleyici.value = false;
-        });
-        _tts.setErrorHandler((_) {
-          okuyorMuDinleyici.value = false;
-        });
-        _dinleyicilerKuruldu = true;
-      }
+  /// TTS motorunu ve olay dinleyicilerini yapılandırır.
+  Future<void> _motoruYapilandir(FlutterTts motor) async {
+    motor.setStartHandler(() {
+      okuyorMuDinleyici.value = true;
+    });
+    motor.setCompletionHandler(() {
+      okuyorMuDinleyici.value = false;
+    });
+    motor.setCancelHandler(() {
+      okuyorMuDinleyici.value = false;
+    });
+    motor.setErrorHandler((_) {
+      okuyorMuDinleyici.value = false;
+    });
 
-      // Her okuma öncesi dil, hız ve ses seviyesini tazeleyerek Android motoru
-      // uyku/kilit moduna geçtiyse uyandırır.
-      await _tts.awaitSpeakCompletion(false);
-      await _tts.setLanguage('tr-TR');
-      await _tts.setSpeechRate(0.46);
-      await _tts.setVolume(1.0);
-      await _tts.setPitch(1.0);
-    } catch (hata) {
-      debugPrint('TTS başlatma uyarısı: $hata');
-    }
+    await motor.awaitSpeakCompletion(false);
+    await motor.setLanguage('tr-TR');
+    await motor.setSpeechRate(0.46);
+    await motor.setVolume(1.0);
+    await motor.setPitch(1.0);
   }
 
   /// Verilen herhangi bir Türkçe metni sesli olarak okur.
+  /// Kamera veya bildirim sonrası Android ses motoru kilitlendiyse otomatik
+  /// olarak taze bir TTS oturumu açarak sesi garanti altına alır.
   Future<void> metinOku(String metin) async {
     final temizMetin = metin.trim();
     if (temizMetin.isEmpty) return;
 
-    await _hazirla();
+    try {
+      await _tts.stop();
+    } catch (_) {}
 
-    // Önceki okuma takılı kaldıysa durdurup 120 ms motorun nefes almasını bekle
-    await _tts.stop();
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    // Mevcut oturumu kapatıp Android ses odağını (Audio Focus) tazelemek için
+    // her okumada temiz bir TTS örneği yapılandırılır.
+    _tts = FlutterTts();
+    await _motoruYapilandir(_tts);
 
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     okuyorMuDinleyici.value = true;
-    final sonuc = await _tts.speak(temizMetin);
 
-    // Eğer motor başlatılamadıysa (sonuç != 1) butonu kilitli bırakma
+    final sonuc = await _tts.speak(temizMetin);
     if (sonuc != 1) {
       okuyorMuDinleyici.value = false;
     }
@@ -106,6 +100,8 @@ class SesliOkumaServisi {
   /// Devam eden sesli okumayı anında durdurur.
   Future<void> durdur() async {
     okuyorMuDinleyici.value = false;
-    await _tts.stop();
+    try {
+      await _tts.stop();
+    } catch (_) {}
   }
 }
