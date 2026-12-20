@@ -2,14 +2,6 @@
 // Dosya: lib/screens/ayarlar_ekrani.dart
 // Sorumlu Rol: 2. Kişi (Arayüz, Ekranlar ve Kullanıcı Deneyimi)
 // Amaç: 4. Ekran — Erişilebilirlik & Ayarlar.
-//   - Büyük Yazı / Yaşlı Dostu Mod anahtarı (anında tüm uygulamayı büyütür).
-//   - Gecikme toleranslı bildirim erteleme süresi seçimi (5 / 10 / 15 / 30 dk).
-//   - Hasta adı ve Acil Bakıcı adı/telefon numarası kaydı (rapora yansır).
-//   - Canlı sunum için "5 Saniyelik Test Bildirimi", "Sesli Okuma Testi" ve
-//     "Örnek Demo Verilerini Yükle" araçları.
-// Neden böyle yaptık?: Yaşlı dostu erişilebilirlik ayarlarını ve canlı sunumda
-// donanım özelliklerini (bildirim + titreşim + TTS) saniyeler içinde kanıtlamayı
-// sağlayan kontrol merkezini tek ekranda topladık.
 // ============================================================================
 
 import 'package:flutter/material.dart';
@@ -76,7 +68,10 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Erişilebilirlik & Ayarlar'),
+        title: const Text(
+          'Erişilebilirlik & Ayarlar',
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -113,26 +108,34 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.snooze_rounded, color: UygulamaTemasi.anaRenk),
+                      Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.snooze_rounded,
+                            color: UygulamaTemasi.anaRenk),
+                      ),
                       SizedBox(width: 8),
-                      Text(
-                        'Gecikme / Erteleme Bildirim Süresi',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          'Gecikme / Erteleme Bildirim Süresi',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'İlaç ertelendiğinde kaç dakika sonra telefonun titreşerek tekrar uyaracağını seçin:',
+                    'İlaç ertelendiğinde kaç dakika sonra telefonun tekrar uyaracağını seçin:',
                     style: TextStyle(fontSize: 13.5),
                   ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
+                    runSpacing: 8,
                     children: [5, 10, 15, 30].map((dk) {
                       return ChoiceChip(
                         label: Text('$dk dakika'),
@@ -159,15 +162,21 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.contact_phone_rounded,
-                          color: UygulamaTemasi.anaRenk),
+                      Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(Icons.contact_phone_rounded,
+                            color: UygulamaTemasi.anaRenk),
+                      ),
                       SizedBox(width: 8),
-                      Text(
-                        'Hasta & Acil Bakıcı Bilgileri',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          'Hasta & Acil Bakıcı Bilgileri',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                     ],
@@ -214,7 +223,10 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
                       ),
                       onPressed: _bakiciBilgileriniKaydet,
                       icon: const Icon(Icons.save_rounded),
-                      label: const Text('Bilgileri Kaydet'),
+                      label: const Text(
+                        'Bilgileri Kaydet',
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ],
@@ -242,3 +254,4 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
     );
   }
 }
+
