@@ -25,11 +25,10 @@ import '../services/sesli_okuma_servisi.dart';
 import '../theme/uygulama_temasi.dart';
 import 'ilac_detay_ekrani.dart';
 
-/// Tek bir günlük doz satırını (ilaç + saat + mevcut durum) bir arada tutan yardımcı sınıf.
 class _GunlukDozOgesi {
   final IlacModeli ilac;
   final String saat;
-  final String durum; // 'bekliyor', 'icildi', 'ertelendi'
+  final String durum;
 
   String get benzersizAnahtar => '${ilac.id}_$saat';
 
@@ -40,7 +39,6 @@ class _GunlukDozOgesi {
   });
 }
 
-/// 1. Ekran: Günlük İlaç Doz Takvimi.
 class BugunEkrani extends StatefulWidget {
   final int veriSurumu;
   final VoidCallback onVeriDegisti;
@@ -60,7 +58,7 @@ class BugunEkrani extends StatefulWidget {
 class _BugunEkraniState extends State<BugunEkrani> {
   List<_GunlukDozOgesi> _bugunkuDozlar = [];
   bool _yukleniyor = true;
-  String? _aktifOkunanAnahtar; // Hangi kartın veya 'GUN_OZETI'nin okunduğunu tutar
+  String? _aktifOkunanAnahtar;
 
   String get _bugunAnahtari => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
@@ -105,6 +103,9 @@ class _BugunEkraniState extends State<BugunEkrani> {
 
     final dozListesi = <_GunlukDozOgesi>[];
     for (final ilac in aktifIlaclar) {
+      // Sadece bugün alınması gereken günlerin ilaçlarını listele
+      if (!ilac.bugunKullanilirMi) continue;
+
       for (final saat in ilac.kullanimSaatleri) {
         final kayit = kayitHaritasi['${ilac.id}_$saat'];
         dozListesi.add(
@@ -185,7 +186,7 @@ class _BugunEkraniState extends State<BugunEkrani> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${oge.ilac.ilacAdi} $gecikmeDakika dakika ertelendi. Süre dolunca bildirim gönderilecek.',
+          '${oge.ilac.ilacAdi} $gecikmeDakika dakika ertelendi. Süre dolunca alarm çalacak.',
         ),
         backgroundColor: UygulamaTemasi.uyariTuruncu,
       ),
@@ -303,7 +304,7 @@ class _BugunEkraniState extends State<BugunEkrani> {
                             ),
                             const SizedBox(height: 12),
                             const Text(
-                              'Henüz kayıtlı aktif ilacınız yok',
+                              'Bugün için planlanmış ilacınız yok',
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
@@ -312,7 +313,7 @@ class _BugunEkraniState extends State<BugunEkrani> {
                             ),
                             const SizedBox(height: 6),
                             const Text(
-                              'Kutu Tarayıcı ile ilacınızı kameraya okutarak veya elle ekleyerek günlük takviminizi oluşturabilirsiniz.',
+                              'İlaç Kutusu Tarayıcı ile ilacınızı kameraya okutarak veya elle ekleyerek takviminizi oluşturabilirsiniz.',
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),
@@ -549,7 +550,7 @@ class _DozKarti extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${oge.ilac.kullanimKosulu} • Kalan: ${oge.ilac.kalanTablet} tablet',
+                          '${oge.ilac.kullanimKosulu} • ${oge.ilac.kullanimGunleriMetni} • Kalan: ${oge.ilac.kalanTablet} tablet',
                           style: TextStyle(
                             fontSize: 13,
                             color: oge.ilac.kritikStokMu
@@ -668,3 +669,4 @@ class _DozKarti extends StatelessWidget {
     );
   }
 }
+
