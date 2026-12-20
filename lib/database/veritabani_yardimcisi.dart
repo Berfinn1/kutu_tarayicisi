@@ -17,39 +17,44 @@ import '../models/yan_etki_modeli.dart';
 
 /// SQLite veritabanı işlemlerini merkezi olarak yürüten Singleton sınıfı.
 class VeritabaniYardimcisi {
-  // Singleton örneği: Her yerden VeritabaniYardimcisi.ornek üzerinden erişilir.
   static final VeritabaniYardimcisi ornek = VeritabaniYardimcisi._dahili();
   static Database? _veritabani;
 
   VeritabaniYardimcisi._dahili();
 
-  // Tablo isimleri sabit olarak tanımlanır (yazım hatası riskini sıfırlar).
   static const String ilaclarTablosu = 'ilaclar';
   static const String dozKayitlariTablosu = 'doz_kayitlari';
   static const String yanEtkilerTablosu = 'yan_etkiler';
 
-  /// Veritabanı bağlantısını döndürür; daha önce açılmadıysa ilk kez başlatır.
   Future<Database> get veritabani async {
     if (_veritabani != null) return _veritabani!;
     _veritabani = await _veritabaniniBaslat('kutu_tarayici_pro.db');
     return _veritabani!;
   }
 
-  /// Telefonun güvenli uygulama veri klasöründe SQLite dosyasını açar.
   Future<Database> _veritabaniniBaslat(String dosyaAdi) async {
     final veritabaniYolu = await getDatabasesPath();
     final tamYol = join(veritabaniYolu, dosyaAdi);
 
     return openDatabase(
       tamYol,
-      version: 1,
+      version: 2,
       onCreate: _tablolariOlustur,
+      onUpgrade: _veritabaniGuncelle,
     );
   }
 
-  /// Uygulama ilk kez açıldığında 3 temel tabloyu (ilaclar, doz_kayitlari, yan_etkiler) oluşturur.
+  /// Mevcut kurulu veritabanı v1'den v2'ye geçerken veri kaybetmeden sütunu ekler.
+  Future<void> _veritabaniGuncelle(
+      Database db, int eskiSurum, int yeniSurum) async {
+    if (eskiSurum < 2) {
+      await db.execute(
+        "ALTER TABLE $ilaclarTablosu ADD COLUMN kullanim_gunleri TEXT NOT NULL DEFAULT '1,2,3,4,5,6,7'",
+      );
+    }
+  }
+
   Future<void> _tablolariOlustur(Database db, int version) async {
-    // 1. İlaçlar Tablosu: Tüm ilaçların doz, saat, stok ve SKT bilgileri
     await db.execute('''
       CREATE TABLE $ilaclarTablosu (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -58,6 +63,7 @@ class VeritabaniYardimcisi {
         doz_miktari TEXT NOT NULL,
         kullanim_kosulu TEXT NOT NULL,
         kullanim_saatleri TEXT NOT NULL,
+        kullanim_gunleri TEXT NOT NULL DEFAULT '1,2,3,4,5,6,7',
         toplam_tablet INTEGER NOT NULL,
         kalan_tablet INTEGER NOT NULL,
         skt_tarihi TEXT,
@@ -67,7 +73,6 @@ class VeritabaniYardimcisi {
       )
     ''');
 
-    // 2. Günlük Doz Kayıtları Tablosu: Hangi gün/saatte hangi doz içildi veya ertelendi
     await db.execute('''
       CREATE TABLE $dozKayitlariTablosu (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,7 +85,6 @@ class VeritabaniYardimcisi {
       )
     ''');
 
-    // 3. Yan Etki Günlüğü Tablosu: İlaç sonrası gözlenen belirtiler ve şiddetleri
     await db.execute('''
       CREATE TABLE $yanEtkilerTablosu (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,11 +98,6 @@ class VeritabaniYardimcisi {
     ''');
   }
 
-  // ==========================================================================
-  // BÖLÜM 1: İLAÇLAR CRUD İŞLEMLERİ (Create, Read, Update, Delete)
-  // ==========================================================================
-
-  /// Yeni bir ilacı veritabanına ekler ve oluşturulan ID değerini döndürür.
   Future<int> ilacEkle(IlacModeli ilac) async {
     final db = await veritabani;
     return db.insert(
@@ -108,7 +107,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// Kayıtlı tüm ilaçları (aktif olanlar üstte, yeniler önce) listeler.
   Future<List<IlacModeli>> tumIlaclariGetir() async {
     final db = await veritabani;
     final satirlar = await db.query(
@@ -118,7 +116,6 @@ class VeritabaniYardimcisi {
     return satirlar.map((satir) => IlacModeli.fromMap(satir)).toList();
   }
 
-  /// Yalnızca aktif kullanılan ilaçları getirir (Bugün ekranı ve etkileşim kontrolü için).
   Future<List<IlacModeli>> aktifIlaclariGetir() async {
     final db = await veritabani;
     final satirlar = await db.query(
@@ -130,7 +127,6 @@ class VeritabaniYardimcisi {
     return satirlar.map((satir) => IlacModeli.fromMap(satir)).toList();
   }
 
-  /// Mevcut bir ilacın bilgilerini (doz, saat, stok, SKT vb.) günceller.
   Future<int> ilacGuncelle(IlacModeli ilac) async {
     final db = await veritabani;
     return db.update(
@@ -141,7 +137,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// İlacı ve ona bağlı günlük doz kayıtlarını veritabanından siler.
   Future<int> ilacSil(int ilacId) async {
     final db = await veritabani;
     await db.delete(
@@ -156,8 +151,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// Bir doz "İçildi" olarak işaretlendiğinde kalan tablet sayısını güvenli biçimde 1 düşürür.
-  /// Güncellenmiş yeni kalan tablet sayısını döndürür.
   Future<int> stokBirAzalt(IlacModeli ilac) async {
     final yeniStok = ilac.kalanTablet > 0 ? ilac.kalanTablet - 1 : 0;
     final guncelIlac = ilac.copyWith(kalanTablet: yeniStok);
@@ -165,7 +158,6 @@ class VeritabaniYardimcisi {
     return yeniStok;
   }
 
-  /// Eczaneden yeni kutu alındığında kalan stoğu yeni kutu adedi kadar artırır.
   Future<int> stokYenile(IlacModeli ilac, int eklenenAdet) async {
     final yeniStok = ilac.kalanTablet + eklenenAdet;
     final yeniToplam =
@@ -178,11 +170,6 @@ class VeritabaniYardimcisi {
     return yeniStok;
   }
 
-  // ==========================================================================
-  // BÖLÜM 2: GÜNLÜK DOZ KAYITLARI İŞLEMLERİ
-  // ==========================================================================
-
-  /// Belirli bir gün ve saatteki doz durumunu kaydeder; zaten varsa günceller (UPSERT).
   Future<void> dozDurumuKaydet({
     required int ilacId,
     required String tarih,
@@ -205,7 +192,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// Verilen güne ("YYYY-AA-GG") ait tüm doz kayıtlarını getirir.
   Future<List<DozKaydiModeli>> gunlukDozKayitlariniGetir(String tarih) async {
     final db = await veritabani;
     final satirlar = await db.query(
@@ -216,7 +202,6 @@ class VeritabaniYardimcisi {
     return satirlar.map((satir) => DozKaydiModeli.fromMap(satir)).toList();
   }
 
-  /// Doktor özet raporu için son 7 günün doz kayıtlarını getirir.
   Future<List<DozKaydiModeli>> sonDozKayitlariniGetir({int limit = 30}) async {
     final db = await veritabani;
     final satirlar = await db.query(
@@ -227,11 +212,6 @@ class VeritabaniYardimcisi {
     return satirlar.map((satir) => DozKaydiModeli.fromMap(satir)).toList();
   }
 
-  // ==========================================================================
-  // BÖLÜM 3: YAN ETKİ GÜNLÜĞÜ CRUD İŞLEMLERİ
-  // ==========================================================================
-
-  /// Yeni bir yan etki kaydı ekler.
   Future<int> yanEtkiEkle(YanEtkiModeli kayit) async {
     final db = await veritabani;
     return db.insert(
@@ -241,7 +221,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// Tüm yan etki kayıtlarını en yeniden eskiye doğru listeler.
   Future<List<YanEtkiModeli>> tumYanEtkileriGetir() async {
     final db = await veritabani;
     final satirlar = await db.query(
@@ -251,7 +230,6 @@ class VeritabaniYardimcisi {
     return satirlar.map((satir) => YanEtkiModeli.fromMap(satir)).toList();
   }
 
-  /// Mevcut bir yan etki kaydını günceller.
   Future<int> yanEtkiGuncelle(YanEtkiModeli kayit) async {
     final db = await veritabani;
     return db.update(
@@ -262,7 +240,6 @@ class VeritabaniYardimcisi {
     );
   }
 
-  /// Seçilen yan etki kaydını siler.
   Future<int> yanEtkiSil(int id) async {
     final db = await veritabani;
     return db.delete(
@@ -272,63 +249,57 @@ class VeritabaniYardimcisi {
     );
   }
 
-  // ==========================================================================
-  // BÖLÜM 4: CANLI SUNUM VE HIZLI TEST İÇİN ÖRNEK VERİ YÜKLEYİCİ
-  // ==========================================================================
-
-  /// Veritabanı boşsa veya kullanıcı Ayarlar'dan isterse gerçekçi Türkçe örnek
-  /// ilaç ve yan etki verileri yükler. (Kritik stok ve yaklaşan SKT örnekleri içerir.)
   Future<void> demoVerileriYukle() async {
     final simdi = DateTime.now();
 
     final ornekIlaclar = [
-      // 1. Örnek: Kritik stok uyarısını göstermek için kalanTablet = 3
       IlacModeli(
         ilacAdi: 'Coraspin',
         etkenMadde: 'Asetilsalisilik Asit (Aspirin)',
         dozMiktari: '100 mg',
         kullanimKosulu: 'Tok Karnına',
         kullanimSaatleri: ['09:00'],
+        kullanimGunleri: [1, 2, 3, 4, 5, 6, 7],
         toplamTablet: 30,
         kalanTablet: 3,
         sktTarihi: DateTime(simdi.year + 1, 6, 30),
         notlar: 'Kahvaltıdan sonra bol su ile alınacak.',
       ),
-      // 2. Örnek: Aç karnına sabah alınan tiroid ilacı (çakışma demosu için ideal)
       IlacModeli(
         ilacAdi: 'Levotiron',
         etkenMadde: 'Levotiroksin Sodyum',
         dozMiktari: '50 mcg',
         kullanimKosulu: 'Aç Karnına',
         kullanimSaatleri: ['07:30'],
+        kullanimGunleri: [1, 2, 3, 4, 5, 6, 7],
         toplamTablet: 100,
         kalanTablet: 42,
         sktTarihi: DateTime(simdi.year + 1, 11, 30),
         notlar: 'Kahvaltıdan en az 30 dakika önce aç karnına.',
       ),
-      // 3. Örnek: Sabah-akşam günde 2 kez alınan standart ağrı/ateş düşürücü
       IlacModeli(
         ilacAdi: 'Parol',
         etkenMadde: 'Parasetamol',
         dozMiktari: '500 mg',
         kullanimKosulu: 'Tok Karnına',
         kullanimSaatleri: ['09:00', '21:00'],
+        kullanimGunleri: [1, 2, 3, 4, 5, 6, 7],
         toplamTablet: 20,
         kalanTablet: 14,
         sktTarihi: DateTime(simdi.year + 2, 3, 31),
         notlar: 'Gerektiğinde tok karnına içilir.',
       ),
-      // 4. Örnek: Son kullanma tarihine 18 gün kalmış takviye (SKT uyarısını gösterir)
       IlacModeli(
         ilacAdi: 'Devit-3',
         etkenMadde: 'Kolekalsiferol (D3 Vitamini)',
         dozMiktari: '1000 IU',
         kullanimKosulu: 'Tok Karnına',
         kullanimSaatleri: ['13:00'],
+        kullanimGunleri: [7],
         toplamTablet: 30,
         kalanTablet: 11,
         sktTarihi: simdi.add(const Duration(days: 18)),
-        notlar: 'Öğle yemeğinden sonra alınacak.',
+        notlar: 'Haftada 1 kez Pazar günleri öğle yemeğinden sonra.',
       ),
     ];
 
@@ -338,7 +309,6 @@ class VeritabaniYardimcisi {
       ilkIlacId ??= eklenenId;
     }
 
-    // Örnek yan etki kayıtları
     await yanEtkiEkle(
       YanEtkiModeli(
         ilacId: ilkIlacId,
@@ -361,3 +331,4 @@ class VeritabaniYardimcisi {
     );
   }
 }
+
