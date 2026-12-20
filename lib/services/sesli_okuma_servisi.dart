@@ -20,7 +20,7 @@ class SesliOkumaServisi {
   SesliOkumaServisi._dahili();
 
   final FlutterTts _tts = FlutterTts();
-  bool _hazir = false;
+  bool _dinleyicilerKuruldu = false;
 
   /// Şu anda sesli okuma yapılıyorsa true, durduğunda/bittiğinde false olur.
   /// "Günü Oku / Durdur" gibi butonlar bu dinleyici ile otomatik güncellenir.
@@ -31,29 +31,30 @@ class SesliOkumaServisi {
 
   /// TTS motorunu Türkçe dilinde ve yaşlı dostu sakin hızda yapılandırır.
   Future<void> _hazirla() async {
-    if (_hazir) return;
     try {
+      if (!_dinleyicilerKuruldu) {
+        _tts.setStartHandler(() {
+          okuyorMuDinleyici.value = true;
+        });
+        _tts.setCompletionHandler(() {
+          okuyorMuDinleyici.value = false;
+        });
+        _tts.setCancelHandler(() {
+          okuyorMuDinleyici.value = false;
+        });
+        _tts.setErrorHandler((_) {
+          okuyorMuDinleyici.value = false;
+        });
+        _dinleyicilerKuruldu = true;
+      }
+
+      // Her okuma öncesi dil, hız ve ses seviyesini tazeleyerek Android motoru
+      // uyku/kilit moduna geçtiyse uyandırır.
+      await _tts.awaitSpeakCompletion(false);
       await _tts.setLanguage('tr-TR');
-      // 0.46 hızı yaşlı kullanıcılar için net ve anlaşılır bir konuşma temposudur
       await _tts.setSpeechRate(0.46);
       await _tts.setVolume(1.0);
       await _tts.setPitch(1.0);
-
-      // Okuma başladığında, bittiğinde, iptal edildiğinde veya hata olduğunda durumu güncelle
-      _tts.setStartHandler(() {
-        okuyorMuDinleyici.value = true;
-      });
-      _tts.setCompletionHandler(() {
-        okuyorMuDinleyici.value = false;
-      });
-      _tts.setCancelHandler(() {
-        okuyorMuDinleyici.value = false;
-      });
-      _tts.setErrorHandler((_) {
-        okuyorMuDinleyici.value = false;
-      });
-
-      _hazir = true;
     } catch (hata) {
       debugPrint('TTS başlatma uyarısı: $hata');
     }
@@ -61,10 +62,22 @@ class SesliOkumaServisi {
 
   /// Verilen herhangi bir Türkçe metni sesli olarak okur.
   Future<void> metinOku(String metin) async {
+    final temizMetin = metin.trim();
+    if (temizMetin.isEmpty) return;
+
     await _hazirla();
+
+    // Önceki okuma takılı kaldıysa durdurup 120 ms motorun nefes almasını bekle
     await _tts.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+
     okuyorMuDinleyici.value = true;
-    await _tts.speak(metin);
+    final sonuc = await _tts.speak(temizMetin);
+
+    // Eğer motor başlatılamadıysa (sonuç != 1) butonu kilitli bırakma
+    if (sonuc != 1) {
+      okuyorMuDinleyici.value = false;
+    }
   }
 
   /// Tek bir ilaç doz kartının bilgilerini anlaşılır cümle hâlinde seslendirir.
