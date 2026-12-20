@@ -174,7 +174,7 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${bilgi.ilacAdi} bilgileri otomatik dolduruldu! Dilerseniz SKT ve saatleri düzenleyebilirsiniz.',
+          '${bilgi.ilacAdi} bilgileri eklendi. Dilerseniz son kullanma tarihini ve saatleri düzenleyebilirsiniz.',
         ),
         backgroundColor: UygulamaTemasi.vurguYesil,
       ),
@@ -372,8 +372,8 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
                         Expanded(
                           child: Text(
                             _seciliBilgi != null
-                                ? 'Bilgi bankası ile eşleşti! Etken madde, doz, aç/tok, saatler ve notlar otomatik dolduruldu. SKT bilgisini aşağıdan seçebilirsiniz.'
-                                : 'İlaç yerel bilgi bankasında bulunamadı; yalnızca kutudan okunan bilgiler dolduruldu.',
+                                ? 'İlaç tanındı! Doz, aç/tok durumu, kullanım saatleri ve notlar sizin için dolduruldu. Aşağıdan son kullanma tarihini seçebilirsiniz.'
+                                : 'İlaç kayıtlarda bulunamadı; yalnızca kutudan okunan bilgiler eklendi, eksik kısımları tamamlayabilirsiniz.',
                             style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
