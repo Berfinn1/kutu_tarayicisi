@@ -25,15 +25,9 @@ import '../theme/uygulama_temasi.dart';
 import 'etkilesim_uyari_karti.dart';
 
 /// İlaç ekleme veya düzenleme için açılan tam ekran form sayfası.
-/// Kaydedildiğinde oluşturulan/güncellenen IlacModeli nesnesini geri döndürür.
 class IlacFormPenceresi extends StatefulWidget {
-  /// Düzenleme modundaysa mevcut ilaç nesnesi verilir; yeni kayıtta null olur.
   final IlacModeli? duzenlenecekIlac;
-
-  /// OCR taramasından geldiyse ayrıştırılan alanlar bu nesne ile önceden doldurulur.
   final OcrTaramaSonucu? ocrSonucu;
-
-  /// Anlık etkileşim ve aç/tok çakışma kontrolü için mevcut kayıtlı ilaçlar.
   final List<IlacModeli> mevcutIlaclar;
 
   const IlacFormPenceresi({
@@ -59,19 +53,13 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
 
   String _kullanimKosulu = 'Tok Karnına';
   List<String> _saatler = ['09:00'];
+  List<int> _seciliGunler = List<int>.from(IlacModeli.tumGunler);
   DateTime? _sktTarihi;
   bool _aktifMi = true;
 
-  /// Form değiştikçe güncellenen anlık etkileşim/çakışma/SKT uyarı listesi.
   List<EtkilesimUyariModeli> _anlikUyarilar = [];
-
-  /// İlaç adı yazılırken bilgi bankasından gelen otomatik tamamlama önerileri.
   List<IlacBilgiModeli> _oneriler = [];
-
-  /// OCR veya öneri listesinden seçilen ilacın tam prospektüs kaydı (varsa).
   IlacBilgiModeli? _seciliBilgi;
-
-  /// Programatik doldurma sırasında öneri listesinin tekrar açılmasını önler.
   bool _otomatikDolduruluyor = false;
 
   bool get _duzenlemeModu => widget.duzenlenecekIlac != null;
@@ -84,8 +72,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     final bilgi = ocr?.ilacBilgisi;
     _seciliBilgi = bilgi;
 
-    // Düzenleme modunda mevcut veriyi, OCR + Bilgi Bankası modunda tüm eşleşen
-    // alanları otomatik olarak forma doldur
     _adKontrol = TextEditingController(
       text: ilac?.ilacAdi ?? ocr?.ilacAdi ?? '',
     );
@@ -95,6 +81,7 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     _dozKontrol = TextEditingController(
       text: ilac?.dozMiktari ?? ocr?.dozMiktari ?? bilgi?.varsayilanDoz ?? '500 mg',
     );
+
     final baslangicTablet = ilac?.toplamTablet ??
         ocr?.toplamTablet ??
         bilgi?.varsayilanTabletAdedi ??
@@ -112,13 +99,16 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       _kullanimKosulu = ilac.kullanimKosulu;
       _saatler = List<String>.from(ilac.kullanimSaatleri);
       if (_saatler.isEmpty) _saatler = ['09:00'];
+      _seciliGunler = List<int>.from(ilac.kullanimGunleri);
+      if (_seciliGunler.isEmpty) {
+        _seciliGunler = List<int>.from(IlacModeli.tumGunler);
+      }
       _sktTarihi = ilac.sktTarihi;
       _aktifMi = ilac.aktifMi;
       _seciliBilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
         '${ilac.ilacAdi} ${ilac.etkenMadde}',
       );
     } else if (ocr != null) {
-      // SKT kullanıcı tarafından manuel girilir; ancak taranan yüzde varsa yine aktarılır
       _sktTarihi = ocr.sktTarihi;
       if (bilgi != null) {
         _kullanimKosulu = bilgi.kullanimKosulu;
@@ -128,15 +118,11 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       }
     }
 
-    // İlaç adı değiştikçe hem otomatik tamamlama önerilerini hem etkileşimleri güncelle
     _adKontrol.addListener(_adDegisti);
     _etkenMaddeKontrol.addListener(_etkilesimleriYenidenHesapla);
-
-    // İlk açılışta (özellikle OCR verisiyle geldiğinde) hemen analiz yap
     _etkilesimleriYenidenHesapla();
   }
 
-  /// Kullanıcı ilaç adını yazdığında bilgi bankasından öneriler getirir.
   void _adDegisti() {
     if (!_otomatikDolduruluyor) {
       final yeniOneriler =
@@ -148,7 +134,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     _etkilesimleriYenidenHesapla();
   }
 
-  /// Öneri listesinden bir ilaç seçildiğinde formdaki tüm alanları (SKT hariç) doldurur.
   void _bilgiBankasindanDoldur(IlacBilgiModeli bilgi) {
     _otomatikDolduruluyor = true;
     _adKontrol.text = bilgi.ilacAdi;
@@ -170,11 +155,10 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
 
     _etkilesimleriYenidenHesapla();
     FocusScope.of(context).unfocus();
-
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${bilgi.ilacAdi} bilgileri eklendi. Dilerseniz son kullanma tarihini ve saatleri düzenleyebilirsiniz.',
+          '${bilgi.ilacAdi} bilgileri eklendi. Dilerseniz son kullanma tarihini, günleri ve saatleri düzenleyebilirsiniz.',
         ),
         backgroundColor: UygulamaTemasi.vurguYesil,
       ),
@@ -192,7 +176,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     super.dispose();
   }
 
-  /// Formdaki güncel alanlardan geçici bir aday ilaç oluşturup EtkilesimMotoru'na sorar.
   void _etkilesimleriYenidenHesapla() {
     final aday = IlacModeli(
       id: widget.duzenlenecekIlac?.id,
@@ -201,6 +184,7 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       dozMiktari: _dozKontrol.text.trim(),
       kullanimKosulu: _kullanimKosulu,
       kullanimSaatleri: _saatler,
+      kullanimGunleri: _seciliGunler,
       toplamTablet: int.tryParse(_toplamTabletKontrol.text) ?? 20,
       kalanTablet: int.tryParse(_kalanTabletKontrol.text) ?? 20,
       sktTarihi: _sktTarihi,
@@ -217,7 +201,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     });
   }
 
-  /// Saat seçiciyi açarak ilacın günlük kullanım saatlerine yeni saat ekler.
   Future<void> _saatEkle() async {
     final secilen = await showTimePicker(
       context: context,
@@ -238,7 +221,26 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     }
   }
 
-  /// Takvim penceresiyle Son Kullanma Tarihi (SKT) seçtirir.
+  void _gunDegistir(int gun) {
+    setState(() {
+      if (_seciliGunler.contains(gun)) {
+        if (_seciliGunler.length > 1) {
+          _seciliGunler.remove(gun);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('En az bir kullanım günü seçili olmalıdır.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      } else {
+        _seciliGunler.add(gun);
+        _seciliGunler.sort();
+      }
+    });
+  }
+
   Future<void> _sktSec() async {
     final simdi = DateTime.now();
     final secilen = await showDatePicker(
@@ -256,9 +258,9 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     }
   }
 
-  /// Formu doğrular; yüksek riskli etkileşim/SKT uyarısı varsa kullanıcıdan onay ister.
   Future<void> _kaydet() async {
     if (!_formAnahtari.currentState!.validate()) return;
+
     if (_saatler.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('En az bir kullanım saati eklemelisiniz.')),
@@ -266,7 +268,13 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       return;
     }
 
-    // Yüksek riskli uyarı varsa yanlışlıkla kaydetmeyi önlemek için onay penceresi aç
+    if (_seciliGunler.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('En az bir kullanım günü seçmelisiniz.')),
+      );
+      return;
+    }
+
     final yuksekRiskVar =
         _anlikUyarilar.any((u) => u.seviye == UyariSeviyesi.yuksek);
     if (yuksekRiskVar) {
@@ -313,6 +321,7 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
       dozMiktari: _dozKontrol.text.trim(),
       kullanimKosulu: _kullanimKosulu,
       kullanimSaatleri: List<String>.from(_saatler),
+      kullanimGunleri: List<int>.from(_seciliGunler),
       toplamTablet: toplam,
       kalanTablet: kalan > toplam ? toplam : kalan,
       sktTarihi: _sktTarihi,
@@ -328,6 +337,7 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
   @override
   Widget build(BuildContext context) {
     final tarihBicim = DateFormat('dd.MM.yyyy');
+    final herGunSecili = _seciliGunler.length >= 7;
 
     return Scaffold(
       appBar: AppBar(
@@ -338,7 +348,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // OCR taraması veya bilgi bankası eşleşmesi bilgi bandı
             if (widget.ocrSonucu != null || _seciliBilgi != null)
               Container(
                 margin: const EdgeInsets.only(bottom: 14),
@@ -405,7 +414,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
                 ),
               ),
 
-            // ANLIK ETKİLEŞİM, AÇ/TOK ÇAKIŞMA VE SKT UYARILARI
             if (_anlikUyarilar.isNotEmpty) ...[
               const Text(
                 'Anlık Güvenlik & Etkileşim Analizi',
@@ -416,7 +424,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
               const SizedBox(height: 8),
             ],
 
-            // 1. İlaç Adı (Zorunlu) + Bilgi Bankası Otomatik Tamamlama
             TextFormField(
               controller: _adKontrol,
               decoration: const InputDecoration(
@@ -470,7 +477,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
               ),
             const SizedBox(height: 12),
 
-            // 2. Etken Madde (İsteğe bağlı ama etkileşim motorunu güçlendirir)
             TextFormField(
               controller: _etkenMaddeKontrol,
               decoration: const InputDecoration(
@@ -481,7 +487,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 12),
 
-            // 3. Doz Miktarı
             TextFormField(
               controller: _dozKontrol,
               decoration: const InputDecoration(
@@ -498,7 +503,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 16),
 
-            // 4. Aç / Tok Kullanım Koşulu
             const Text(
               'Kullanım Koşulu (Aç / Tok)',
               style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
@@ -523,13 +527,65 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 16),
 
-            // 5. Günlük Kullanım Saatleri
+            // KULLANIM GÜNLERİ SEÇİCİ (Her gün veya haftanın belirli günleri)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
-                  'Günlük Kullanım Saatleri',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                const Expanded(
+                  child: Text(
+                    'Kullanım Günleri',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _seciliGunler = List<int>.from(IlacModeli.tumGunler);
+                    });
+                  },
+                  child: Text(
+                    herGunSecili ? 'Her Gün Seçili' : 'Tüm Günleri Seç',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: herGunSecili
+                          ? UygulamaTemasi.vurguYesil
+                          : UygulamaTemasi.anaRenk,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: IlacModeli.tumGunler.map((gun) {
+                final secili = _seciliGunler.contains(gun);
+                final ad = IlacModeli.gunKisaAdlari[gun] ?? '';
+                return FilterChip(
+                  label: Text(
+                    ad,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: secili ? Colors.white : null,
+                    ),
+                  ),
+                  selected: secili,
+                  selectedColor: UygulamaTemasi.anaRenk,
+                  checkmarkColor: Colors.white,
+                  onSelected: (_) => _gunDegistir(gun),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 16),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Kullanım Saatleri',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                  ),
                 ),
                 TextButton.icon(
                   onPressed: _saatEkle,
@@ -561,7 +617,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 16),
 
-            // 6. Kutu İçi Toplam & Kalan Tablet Sayısı
             Row(
               children: [
                 Expanded(
@@ -603,7 +658,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 16),
 
-            // 7. Son Kullanma Tarihi (SKT) Seçici
             Card(
               child: ListTile(
                 leading: const Icon(Icons.event_available_rounded),
@@ -635,7 +689,6 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 12),
 
-            // 8. Notlar
             TextFormField(
               controller: _notKontrol,
               maxLines: 2,
@@ -647,18 +700,16 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
             ),
             const SizedBox(height: 12),
 
-            // 9. Aktiflik Anahtarı
             SwitchListTile(
               title: const Text('Aktif Kullanımda'),
               subtitle: const Text(
-                'Kapatılırsa günlük takvimde ve bildirimlerde görünmez.',
+                'Kapatılırsa günlük takvimde ve alarmlarda görünmez.',
               ),
               value: _aktifMi,
               onChanged: (yeni) => setState(() => _aktifMi = yeni),
             ),
             const SizedBox(height: 20),
 
-            // Kaydet Butonu
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: UygulamaTemasi.anaRenk,
@@ -677,3 +728,4 @@ class _IlacFormPenceresiState extends State<IlacFormPenceresi> {
     );
   }
 }
+
