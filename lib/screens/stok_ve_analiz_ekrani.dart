@@ -56,12 +56,11 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
     }
   }
 
-  /// İlaçları (kritik stoklar üstte olacak şekilde) ve yan etkileri SQLite'tan yükler.
+   /// İlaçları (kritik stoklar üstte olacak şekilde) ve yan etkileri SQLite'tan yükler
   Future<void> _verileriYukle() async {
     final ilaclar = await VeritabaniYardimcisi.ornek.tumIlaclariGetir();
     final yanEtkiler = await VeritabaniYardimcisi.ornek.tumYanEtkileriGetir();
 
-    // Stok analizinde az kalan ilaçlar en üstte görünsün
     ilaclar.sort((a, b) => a.kalanTablet.compareTo(b.kalanTablet));
 
     if (!mounted) return;
@@ -186,7 +185,10 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Stok, SKT & Yan Etki'),
+        title: const Text(
+          'Stok, SKT & Yan Etki',
+          overflow: TextOverflow.ellipsis,
+        ),
       ),
       body: _yukleniyor
           ? const Center(child: CircularProgressIndicator())
@@ -241,7 +243,10 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                                 child: OutlinedButton.icon(
                                   onPressed: _raporOnizle,
                                   icon: const Icon(Icons.visibility_rounded),
-                                  label: const Text('Önizle'),
+                                  label: const Text(
+                                    'Önizle',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -280,11 +285,13 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Akıllı Stok & SKT Takibi',
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                      const Expanded(
+                        child: Text(
+                          'Akıllı Stok & SKT Takibi',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       if (kritikSayisi > 0)
@@ -303,7 +310,6 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                     ],
                   ),
                   const SizedBox(height: 6),
-
                   if (_ilaclar.isEmpty)
                     const Card(
                       child: Padding(
@@ -365,17 +371,19 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                               ),
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    'Kalan: ${ilac.kalanTablet} / ${ilac.toplamTablet} tablet (~${ilac.tahminiKalanGun} gün)',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: renk,
+                                  Expanded(
+                                    child: Text(
+                                      'Kalan: ${ilac.kalanTablet} / ${ilac.toplamTablet} tablet (~${ilac.tahminiKalanGun} gün)',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: renk,
+                                      ),
                                     ),
                                   ),
-                                  if (ilac.sktTarihi != null)
+                                  if (ilac.sktTarihi != null) ...[
+                                    const SizedBox(width: 8),
                                     Text(
                                       'SKT: ${sktBicim.format(ilac.sktTarihi!)}',
                                       style: TextStyle(
@@ -388,13 +396,14 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                                                 : Colors.grey.shade700,
                                       ),
                                     ),
+                                  ],
                                 ],
                               ),
                               if (ilac.kritikStokMu) ...[
                                 const SizedBox(height: 6),
-                                const Text(
-                                  'Eczaneye gitme zamanı! (Son 3 tablet eşiğine ulaşıldı)',
-                                  style: TextStyle(
+                                Text(
+                                  '${ilac.ilacAdi}: Eczaneye gitme zamanı! (Son 3 tablet eşiğine ulaşıldı)',
+                                  style: const TextStyle(
                                     color: UygulamaTemasi.tehlikeKirmizi,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 12.5,
@@ -405,8 +414,8 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                                 const SizedBox(height: 4),
                                 Text(
                                   ilac.sktGecmisMi
-                                      ? 'UYARI: Bu ilacın son kullanma tarihi geçmiş!'
-                                      : 'UYARI: Son kullanma tarihine ${ilac.sktKalanGun} gün kaldı.',
+                                      ? 'UYARI: ${ilac.ilacAdi} ilacının son kullanma tarihi geçmiş!'
+                                      : 'UYARI: ${ilac.ilacAdi} ilacının son kullanma tarihine ${ilac.sktKalanGun} gün kaldı.',
                                   style: TextStyle(
                                     color: ilac.sktGecmisMi
                                         ? UygulamaTemasi.tehlikeKirmizi
@@ -421,24 +430,32 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                         ),
                       );
                     }),
-
                   const SizedBox(height: 18),
 
                   // 3. YAN ETKİ GÜNLÜĞÜ (TAM CRUD)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Text(
-                        'Yan Etki Günlüğü (${_yanEtkiler.length})',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                      Expanded(
+                        child: Text(
+                          'Yan Etki Günlüğü (${_yanEtkiler.length})',
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
                           backgroundColor: UygulamaTemasi.anaRenk,
                           foregroundColor: Colors.white,
+                          iconColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => _yanEtkiFormuAc(),
                         icon: const Icon(Icons.add_rounded, size: 18),
@@ -447,7 +464,6 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
                     ],
                   ),
                   const SizedBox(height: 8),
-
                   if (_yanEtkiler.isEmpty)
                     const Card(
                       child: Padding(
@@ -522,3 +538,4 @@ class _StokVeAnalizEkraniState extends State<StokVeAnalizEkrani> {
     );
   }
 }
+
