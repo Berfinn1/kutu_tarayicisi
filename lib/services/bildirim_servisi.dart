@@ -33,7 +33,7 @@ class BildirimServisi {
   static const String _stokKanalId = 'kututarayici_stok_kanali';
 
   Future<void> baslat() async {
-    if (baslatildi) return;
+    if (_baslatildi) return;
 
     tz_data.initializeTimeZones();
     try {
