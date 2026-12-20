@@ -15,10 +15,8 @@
 // ============================================================================
 
 import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-
 import '../data/turkiye_ilac_bilgi_bankasi.dart';
 import '../models/ilac_bilgi_modeli.dart';
 import '../models/ilac_modeli.dart';
@@ -27,23 +25,12 @@ import '../theme/uygulama_temasi.dart';
 
 /// Bir ilacın tüm bilgi bankası prospektüs özetini gösteren detay ekranı.
 class IlacDetayEkrani extends StatelessWidget {
-  /// OCR sonrası veya bilgi bankası aramasından gelen detaylı prospektüs bilgisi.
   final IlacBilgiModeli? ilacBilgisi;
-
-  /// Kayıtlı bir ilaca tıklandıysa kullanıcının kendi stok/SKT/saat kaydı.
   final IlacModeli? kayitliIlac;
-
-  /// OCR taramasından çekilen kutu fotoğrafının yolu (varsa).
   final String? fotografYolu;
-
-  /// Tarama sonrası "Bu Bilgilerle İlaçlarıma Ekle" butonunu göstermek için true olur.
   final bool eklemeModu;
-
-  /// OCR'dan gelen özel doz/tablet değerlerini önizlemede göstermek için.
   final String? gosterilecekDoz;
   final int? gosterilecekAdet;
-
-  /// Kayıtlı ilaç modunda üstteki "Düzenle" butonuna basıldığında çağrılır.
   final VoidCallback? onDuzenle;
 
   const IlacDetayEkrani({
@@ -61,7 +48,6 @@ class IlacDetayEkrani extends StatelessWidget {
   Future<void> _bilgileriSesliOku() async {
     final bilgi = ilacBilgisi;
     final kayit = kayitliIlac;
-
     if (bilgi == null && kayit != null) {
       await SesliOkumaServisi.ornek.metinOku(
         '${kayit.ilacAdi}, ${kayit.dozMiktari}. ${kayit.kullanimKosulu} alınacak. '
@@ -69,9 +55,7 @@ class IlacDetayEkrani extends StatelessWidget {
       );
       return;
     }
-
     if (bilgi == null) return;
-
     final metin =
         '${bilgi.ilacAdi}, ${gosterilecekDoz ?? kayit?.dozMiktari ?? bilgi.varsayilanDoz}. '
         'Kategori: ${bilgi.kategori}. Etken madde: ${bilgi.etkenMadde}. '
@@ -80,7 +64,6 @@ class IlacDetayEkrani extends StatelessWidget {
         'Önemli uyarı: ${bilgi.besinAlkolUyarisi} '
         '${bilgi.aracKullanimiEtiketi}. '
         'Kimler dikkat etmeli? ${bilgi.kimlerDikkatEtmeli}';
-
     await SesliOkumaServisi.ornek.metinOku(metin);
   }
 
@@ -103,7 +86,6 @@ class IlacDetayEkrani extends StatelessWidget {
     final doz = gosterilecekDoz ?? kayit?.dozMiktari ?? bilgi?.varsayilanDoz ?? '';
     final adet = gosterilecekAdet ?? kayit?.toplamTablet ?? bilgi?.varsayilanTabletAdedi;
     final sktBicim = DateFormat('dd.MM.yyyy');
-
     final fotoMevcut = fotografYolu != null &&
         fotografYolu!.isNotEmpty &&
         File(fotografYolu!).existsSync();
@@ -125,7 +107,6 @@ class IlacDetayEkrani extends StatelessWidget {
             ),
         ],
       ),
-      // Tarama sonrası kullanıcı doğrudan tek tıkla "İlaçlarıma Ekle" yapabilsin
       bottomNavigationBar: eklemeModu
           ? SafeArea(
               child: Padding(
@@ -146,7 +127,7 @@ class IlacDetayEkrani extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // 1. EŞLEŞME BİLGİ BANDI (Tarama modunda)
+          // 1. EŞLEŞME BİLGİ BANDI (Kullanıcı dostu sadeleştirilmiş metin)
           if (eklemeModu && bilgi != null)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -156,21 +137,21 @@ class IlacDetayEkrani extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: UygulamaTemasi.vurguYesil),
               ),
-              child: const Row(
+              child: Row(
                 children: [
-                  Icon(Icons.verified_rounded, color: UygulamaTemasi.vurguYesil),
-                  SizedBox(width: 10),
+                  const Icon(Icons.verified_rounded, color: UygulamaTemasi.vurguYesil),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Türkiye İlaç Bilgi Bankası ile eşleşti! Aşağıdaki tüm bilgiler otomatik getirildi.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      '${bilgi.ilacAdi} tanındı! Kullanım bilgileri sizin için hazırlandı.',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
               ),
             ),
 
-          // 2. ÜST ÖZET KARTI (Fotoğraf varsa + İsim + Rozetler + Sesli Dinle)
+          // 2. ÜST ÖZET KARTI
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -313,7 +294,7 @@ class IlacDetayEkrani extends StatelessWidget {
             ),
           ),
 
-          // 3. KULLANICININ KAYITLI PLANI (İlaçlarım ekranından açıldıysa)
+          // 3. KULLANICININ KAYITLI PLANI
           if (kayit != null)
             _BilgiBolumKarti(
               baslik: 'Kayıtlı Kullanım Planınız',
@@ -321,6 +302,7 @@ class IlacDetayEkrani extends StatelessWidget {
               renk: UygulamaTemasi.anaRenk,
               satirlar: [
                 _BolumSatiri('Kullanım Koşulu', kayit.kullanimKosulu),
+                _BolumSatiri('Kullanım Günleri', kayit.kullanimGunleriMetni),
                 _BolumSatiri('Saatler', kayit.kullanimSaatleri.join(', ')),
                 _BolumSatiri(
                   'Kalan Stok',
@@ -337,7 +319,7 @@ class IlacDetayEkrani extends StatelessWidget {
               ],
             ),
 
-          // 4. BİLGİ BANKASI PROSPEKTÜS ÖZETİ
+          // 4. PROSPEKTÜS ÖZETİ
           if (bilgi != null) ...[
             _BilgiBolumKarti(
               baslik: 'Ne İşe Yarar?',
@@ -381,7 +363,6 @@ class IlacDetayEkrani extends StatelessWidget {
               ],
             ),
 
-            // Yaygın Yan Etkiler
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -423,7 +404,6 @@ class IlacDetayEkrani extends StatelessWidget {
               ),
             ),
 
-            // Saklama Koşulu
             _BilgiBolumKarti(
               baslik: 'Saklama Koşulu',
               ikon: Icons.thermostat_rounded,
@@ -433,16 +413,16 @@ class IlacDetayEkrani extends StatelessWidget {
               ],
             ),
           ] else ...[
-            const Card(
+            Card(
               child: Padding(
-                padding: EdgeInsets.all(16),
+                padding: const EdgeInsets.all(16),
                 child: Row(
                   children: [
-                    Icon(Icons.info_outline_rounded, color: UygulamaTemasi.anaRenk),
-                    SizedBox(width: 10),
+                    const Icon(Icons.info_outline_rounded, color: UygulamaTemasi.anaRenk),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Bu ilaç henüz yerel Türkiye İlaç Bilgi Bankası\'nda bulunmuyor. '
+                        '$baslikAd için detaylı prospektüs kaydı henüz bulunmuyor. '
                         'Yalnızca kayıtlı kendi bilgileriniz görüntülenmektedir.',
                       ),
                     ),
@@ -452,7 +432,7 @@ class IlacDetayEkrani extends StatelessWidget {
             ),
           ],
 
-          // 5. TIBBİ BİLGİLENDİRME & SORUMLULUK NOTU
+          // 5. TIBBİ BİLGİLENDİRME NOTU
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(12),
@@ -485,7 +465,6 @@ class _BolumSatiri {
   final String etiket;
   final String deger;
   final Color? vurguluRenk;
-
   const _BolumSatiri(this.etiket, this.deger, {this.vurguluRenk});
 }
 
@@ -563,3 +542,4 @@ class _BilgiBolumKarti extends StatelessWidget {
     );
   }
 }
+
