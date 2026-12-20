@@ -316,7 +316,7 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Akıllı İlaç Kutusu Tarayıcı (OCR)',
+                                'İlaç Kutusu Tarayıcı',
                                 style: TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w800,
@@ -327,7 +327,7 @@ class _TarayiciVeIlaclarEkraniState extends State<TarayiciVeIlaclarEkrani> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'İlaç kutusunun ön yüzünü kameraya okutun; OCR + Türkiye İlaç Bilgi Bankası etken madde, kullanım amacı, aç/tok, saatler, uyarılar ve yan etkileri otomatik getirsin.',
+                          'İlaç kutusunun ön yüzünü kameraya okutun; ilacın adı, kullanım amacı, aç/tok durumu ve uyarıları otomatik olarak doldurulsun.',
                           style: TextStyle(fontSize: 13.5),
                         ),
                         const SizedBox(height: 12),
