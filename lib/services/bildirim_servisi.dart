@@ -18,7 +18,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../models/ilac_modeli.dart';
 
-/// Yerel bildirimleri ve titreşimli hatırlatıcıları yöneten Singleton servis.
+/// Yerel bildirimleri ve alarm sesli hatırlatıcıları yöneten Singleton servis.
 class BildirimServisi {
   static final BildirimServisi ornek = BildirimServisi._dahili();
   BildirimServisi._dahili();
@@ -28,15 +28,13 @@ class BildirimServisi {
 
   bool _baslatildi = false;
 
-  // Android bildirim kanalı sabitleri
-  static const String _dozKanalId = 'kututarayici_doz_kanali';
+  // Android bildirim kanalı sabitleri (Alarm sesi aktif olması için v2 kanal kimliği)
+  static const String _dozKanalId = 'kututarayici_alarm_kanali_v2';
   static const String _stokKanalId = 'kututarayici_stok_kanali';
 
-  /// Uygulama başlarken saat dilimi verilerini yükler ve Android bildirim kanalını kurar.
   Future<void> baslat() async {
-    if (_baslatildi) return;
+    if (baslatildi) return;
 
-    // Türkiye saat dilimi (Europe/Istanbul) zamanlanmış bildirimler için ayarlanır
     tz_data.initializeTimeZones();
     try {
       tz.setLocalLocation(tz.getLocation('Europe/Istanbul'));
@@ -49,7 +47,6 @@ class BildirimServisi {
 
     await _bildirimEklentisi.initialize(baslangicAyari);
 
-    // Android 13 (API 33) ve sonrası için çalışma zamanı bildirim izni istenir
     final androidUygulama =
         _bildirimEklentisi.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
@@ -58,20 +55,24 @@ class BildirimServisi {
     _baslatildi = true;
   }
 
-  /// İlaç saatleri için özel titreşim desenli Android bildirim detayını üretir.
+  /// İlaç saatleri için hem telefonun yerleşik alarm sesini çalan hem de titreşim veren bildirim detayı.
   NotificationDetails _dozBildirimDetayi() {
-    // 0 ms bekle, 400 ms titre, 200 ms bekle, 400 ms titre (yaşlı kullanıcılar fark etsin diye)
-    final titresimDeseni = Int64List.fromList([0, 400, 200, 400]);
+    final titresimDeseni = Int64List.fromList([0, 600, 250, 600, 250, 600]);
 
     final androidDetay = AndroidNotificationDetails(
       _dozKanalId,
-      'İlaç Doz Hatırlatıcıları',
-      channelDescription: 'Günlük ilaç saatleri ve gecikme erteleme bildirimleri',
+      'İlaç Alarm Hatırlatıcıları',
+      channelDescription: 'İlaç saatleri için yüksek sesli alarm ve titreşim uyarıları',
       importance: Importance.max,
-      priority: Priority.high,
+      priority: Priority.max,
+      category: AndroidNotificationCategory.alarm,
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      playSound: true,
       enableVibration: true,
       vibrationPattern: titresimDeseni,
-      playSound: true,
+      fullScreenIntent: true,
+      // Kullanıcı bildirimi kapatana veya dokunana kadar alarm sesi devam eder
+      additionalFlags: Int32List.fromList(<int>[4]), // FLAG_INSISTENT (4)
     );
 
     return NotificationDetails(android: androidDetay);
@@ -86,16 +87,16 @@ class BildirimServisi {
       importance: Importance.high,
       priority: Priority.high,
       enableVibration: true,
+      playSound: true,
     );
     return const NotificationDetails(android: androidDetay);
   }
 
-  /// Bir ilacın tüm kullanım saatleri için günlük tekrarlayan bildirimleri kurar.
+  /// Bir ilacın seçili günleri ve saatleri için tekrarlayan alarm bildirimlerini kurar.
   Future<void> ilacBildirimleriniPlanla(IlacModeli ilac) async {
     if (ilac.id == null) return;
     await baslat();
 
-    // Önce bu ilaca ait eski bildirimleri temizle
     await ilacBildirimleriniIptalEt(ilac.id!);
     if (!ilac.aktifMi) return;
 
@@ -107,23 +108,41 @@ class BildirimServisi {
       final dakika = int.tryParse(saatParca[1]);
       if (saat == null || dakika == null) continue;
 
-      final bildirimId = ilac.id! * 100 + i;
-      final hedefZaman = _sonrakiSaatZamani(saat, dakika);
+      if (ilac.herGunMu) {
+        // Her gün kullanılıyorsa günlük tekrar
+        final bildirimId = ilac.id! * 100 + i;
+        final hedefZaman = _sonrakiSaatZamani(saat, dakika);
 
-      await _guvenliZamanla(
-        id: bildirimId,
-        baslik: 'İlaç Vakti: ${ilac.ilacAdi} (${ilac.dozMiktari})',
-        icerik:
-            '${ilac.kullanimKosulu} alınacak. Kalan stok: ${ilac.kalanTablet} tablet.',
-        zaman: hedefZaman,
-        detay: _dozBildirimDetayi(),
-        gunlukTekrar: true,
-      );
+        await _guvenliZamanla(
+          id: bildirimId,
+          baslik: 'İlaç Alarmı: ${ilac.ilacAdi} (${ilac.dozMiktari})',
+          icerik:
+              '${ilac.kullanimKosulu} alınacak. Kalan stok: ${ilac.kalanTablet} tablet.',
+          zaman: hedefZaman,
+          detay: _dozBildirimDetayi(),
+          eslesmeBileseni: DateTimeComponents.time,
+        );
+      } else {
+        // Sadece seçili haftanın günlerinde haftalık tekrar
+        for (final gun in ilac.kullanimGunleri) {
+          final bildirimId = ilac.id! * 100 + i * 10 + gun;
+          final hedefZaman = _sonrakiHaftaGunuZamani(gun, saat, dakika);
+
+          await _guvenliZamanla(
+            id: bildirimId,
+            baslik: 'İlaç Alarmı: ${ilac.ilacAdi} (${ilac.dozMiktari})',
+            icerik:
+                '${ilac.kullanimKosulu} alınacak. Kalan stok: ${ilac.kalanTablet} tablet.',
+            zaman: hedefZaman,
+            detay: _dozBildirimDetayi(),
+            eslesmeBileseni: DateTimeComponents.dayOfWeekAndTime,
+          );
+        }
+      }
     }
   }
 
-  /// GECİKME TOLERANSLI BİLDİRİM: Kullanıcı "15 dk Ertele" dediğinde veya ilacı
-  /// saatinde içmediğinde belirlenen dakika sonra titreşimli tekrar uyarı kurar.
+  /// GECİKME TOLERANSLI ALARM: Kullanıcı "Ertele" dediğinde belirlenen dakika sonra alarm çalar.
   Future<void> ertelemeBildirimiKur({
     required IlacModeli ilac,
     required int gecikmeDakika,
@@ -135,16 +154,16 @@ class BildirimServisi {
 
     await _guvenliZamanla(
       id: bildirimId,
-      baslik: 'Hatırlatma (Ertelenen Doz): ${ilac.ilacAdi}',
+      baslik: 'Ertelenen İlaç Alarmı: ${ilac.ilacAdi}',
       icerik:
           '$gecikmeDakika dakika önce ertelediğiniz ${ilac.dozMiktari} (${ilac.kullanimKosulu}) dozunu almayı unutmayın!',
       zaman: hedefZaman,
       detay: _dozBildirimDetayi(),
-      gunlukTekrar: false,
+      eslesmeBileseni: null,
     );
   }
 
-  /// AKILLI STOK BİTİŞ UYARISI: Son 3 tablet (veya daha az) kaldığında anında bildirim gönderir.
+  /// AKILLI STOK BİTİŞ UYARISI
   Future<void> kritikStokBildirimiGoster(IlacModeli ilac) async {
     await baslat();
     final mesaj = ilac.kalanTablet <= 0
@@ -159,8 +178,7 @@ class BildirimServisi {
     );
   }
 
-  /// CANLI SUNUM TEST BUTONU: Ayarlar ekranından basıldığında 5 saniye sonra
-  /// gerçek bir titreşimli Android bildirimi gönderir (sınıfta demo yapmak için).
+  /// CANLI SUNUM TEST BUTONU
   Future<void> demoTestBildirimiGonder({int saniye = 5}) async {
     await baslat();
     final hedefZaman =
@@ -168,33 +186,33 @@ class BildirimServisi {
 
     await _guvenliZamanla(
       id: 99999,
-      baslik: 'KutuTarayıcı Pro - İlaç Vakti Demosu',
+      baslik: 'KutuTarayıcı Pro - İlaç Alarmı Demosu',
       icerik:
-          'Coraspin 100 mg (Tok Karnına) — Gecikme toleranslı titreşimli bildirim aktif!',
+          'Coraspin 100 mg (Tok Karnına) — Sesli alarm ve titreşimli hatırlatıcı aktif!',
       zaman: hedefZaman,
       detay: _dozBildirimDetayi(),
-      gunlukTekrar: false,
+      eslesmeBileseni: null,
     );
   }
 
-  /// Bir ilaç silindiğinde veya pasife alındığında ona ait tüm planlı bildirimleri iptal eder.
+  /// Bir ilaç silindiğinde veya güncellendiğinde ona ait tüm planlı alarmları iptal eder.
   Future<void> ilacBildirimleriniIptalEt(int ilacId) async {
     for (var i = 0; i < 10; i++) {
       await _bildirimEklentisi.cancel(ilacId * 100 + i);
+      for (var gun = 1; gun <= 7; gun++) {
+        await _bildirimEklentisi.cancel(ilacId * 100 + i * 10 + gun);
+      }
     }
   }
 
-  /// Android 14+ cihazlarda "Exact Alarm" izni kullanıcı tarafından kapatılmışsa
-  /// uygulamanın çökmesini önlemek için otomatik olarak inexact moda geçer.
   Future<void> _guvenliZamanla({
     required int id,
     required String baslik,
     required String icerik,
     required tz.TZDateTime zaman,
     required NotificationDetails detay,
-    required bool gunlukTekrar,
+    required DateTimeComponents? eslesmeBileseni,
   }) async {
-    final eslesmeBileseni = gunlukTekrar ? DateTimeComponents.time : null;
     try {
       await _bildirimEklentisi.zonedSchedule(
         id,
@@ -223,12 +241,22 @@ class BildirimServisi {
     }
   }
 
-  /// Verilen saat:dakika bugün geçtiyse yarının aynı saatini hesaplar.
   tz.TZDateTime _sonrakiSaatZamani(int saat, int dakika) {
     final simdi = tz.TZDateTime.now(tz.local);
     var hedef =
         tz.TZDateTime(tz.local, simdi.year, simdi.month, simdi.day, saat, dakika);
     if (hedef.isBefore(simdi)) {
+      hedef = hedef.add(const Duration(days: 1));
+    }
+    return hedef;
+  }
+
+  /// Seçilen haftanın günü (1=Pzt .. 7=Paz) ve saati için bir sonraki en yakın zamanı hesaplar.
+  tz.TZDateTime _sonrakiHaftaGunuZamani(int hedefGun, int saat, int dakika) {
+    final simdi = tz.TZDateTime.now(tz.local);
+    var hedef =
+        tz.TZDateTime(tz.local, simdi.year, simdi.month, simdi.day, saat, dakika);
+    while (hedef.weekday != hedefGun || hedef.isBefore(simdi)) {
       hedef = hedef.add(const Duration(days: 1));
     }
     return hedef;
