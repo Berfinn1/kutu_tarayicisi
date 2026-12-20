@@ -13,7 +13,6 @@
 import '../models/etkilesim_uyari_modeli.dart';
 import '../models/ilac_modeli.dart';
 
-/// İki ilaç grubu arasındaki klinik etkileşim kuralını tanımlayan yardımcı sınıf.
 class _EtkilesimKurali {
   final String baslik;
   final String aciklama;
@@ -30,92 +29,42 @@ class _EtkilesimKurali {
   });
 }
 
-/// İlaç etkileşimi, aynı etken madde tekrarı, aç/tok saat çakışması ve SKT kontrol motoru.
 class EtkilesimMotoru {
-  // Türkiye'de sık kullanılan ilaçlar ve etken maddeler için yerel kural tablosu
   static const List<String> _kanSulandiricilar = [
-    'aspirin',
-    'coraspin',
-    'ecopirin',
-    'asetilsalisilik',
-    'coumadin',
-    'varfarin',
-    'plavix',
-    'klopidogrel',
-    'xarelto',
-    'eliquis',
+    'aspirin', 'coraspin', 'ecopirin', 'asetilsalisilik', 'coumadin',
+    'varfarin', 'plavix', 'klopidogrel', 'xarelto', 'eliquis',
   ];
 
   static const List<String> _nsaiiAgriKesiciler = [
-    'arveles',
-    'deksketoprofen',
-    'majezik',
-    'flurbiprofen',
-    'apranax',
-    'naproksen',
-    'nurofen',
-    'advil',
-    'ibuprofen',
-    'dolorex',
-    'voltaren',
-    'diklofenak',
-    'etol',
-    'meloksikam',
+    'arveles', 'deksketoprofen', 'majezik', 'flurbiprofen', 'apranax',
+    'naproksen', 'nurofen', 'advil', 'ibuprofen', 'dolorex', 'voltaren',
+    'diklofenak', 'etol', 'meloksikam',
   ];
 
   static const List<String> _tiroidIlaclari = [
-    'levotiron',
-    'euthyrox',
-    'levotiroksin',
-    'tiromel',
+    'levotiron', 'euthyrox', 'levotiroksin', 'tiromel',
   ];
 
   static const List<String> _mineralTakviyeleri = [
-    'demir',
-    'ferro',
-    'maltofer',
-    'gyno-ferro',
-    'kalsiyum',
-    'calcimax',
-    'magnezinc',
-    'magnezyum',
-    'magnorm',
+    'demir', 'ferro', 'maltofer', 'gyno-ferro', 'kalsiyum',
+    'calcimax', 'magnezinc', 'magnezyum', 'magnorm',
   ];
 
   static const List<String> _parasetamolGrubu = [
-    'parol',
-    'minoset',
-    'tylol',
-    'parasetamol',
-    'a-ferin',
-    'katarin',
-    'gripin',
-    'calpol',
+    'parol', 'minoset', 'tylol', 'parasetamol', 'a-ferin',
+    'katarin', 'gripin', 'calpol',
   ];
 
   static const List<String> _tansiyonAceArbGrubu = [
-    'delix',
-    'ramipril',
-    'enalapril',
-    'lisinopril',
-    'valsartan',
-    'diovan',
-    'co-diovan',
-    'losartan',
-    'atacand',
+    'delix', 'ramipril', 'enalapril', 'lisinopril', 'valsartan',
+    'diovan', 'co-diovan', 'losartan', 'atacand',
   ];
 
   static const List<String> _kinolonTetrasiklinAntibiyotik = [
-    'cipro',
-    'siprofloksasin',
-    'moksifloksasin',
-    'avelox',
-    'doksisiklin',
-    'monodoks',
-    'tetrasiklin',
+    'cipro', 'siprofloksasin', 'moksifloksasin', 'avelox',
+    'doksisiklin', 'monodoks', 'tetrasiklin',
   ];
 
-  /// Kural listesi: Bir ilaç grupA'da, diğer ilaç grupB'de ise uyarı üretilir.
   static const List<_EtkilesimKurali> _kurallar = [
     _EtkilesimKurali(
       baslik: 'Kan Sulandırıcı + Ağrı Kesici (NSAİİ) Riski',
@@ -151,48 +100,59 @@ class EtkilesimMotoru {
     ),
   ];
 
-  /// Yeni eklenen veya güncellenen bir ilacı, kullanıcının mevcut aktif ilaçlarına
-  /// karşı tüm kurallarla (Etkileşim + Çift Etken Madde + Aç/Tok + SKT) denetler.
   static List<EtkilesimUyariModeli> analizEt({
     required IlacModeli adayIlac,
     required List<IlacModeli> mevcutIlaclar,
   }) {
     final uyarilar = <EtkilesimUyariModeli>[];
+    final ilacEtiketi = adayIlac.ilacAdi.trim().isEmpty ? 'Bu ilaç' : adayIlac.ilacAdi.trim();
 
-    // 1. SKT (Son Kullanma Tarihi) Kontrolü
     if (adayIlac.sktGecmisMi) {
       uyarilar.add(
-        const EtkilesimUyariModeli(
-          baslik: 'Son Kullanma Tarihi Geçmiş İlaç!',
+        EtkilesimUyariModeli(
+          baslik: 'Son Kullanma Tarihi Geçmiş İlaç: $ilacEtiketi',
           aciklama:
-              'Bu ilacın son kullanma tarihi dolmuştur. Kesinlikle kullanmayınız ve eczaneye danışarak imha ediniz.',
+              '$ilacEtiketi ilacının son kullanma tarihi dolmuştur. Kesinlikle kullanmayınız ve eczaneye danışarak imha ediniz.',
           seviye: UyariSeviyesi.yuksek,
           kategori: 'SKT Uyarısı',
+          ilgiliIlacAdi: adayIlac.ilacAdi,
         ),
       );
     } else if (adayIlac.sktYaklasiyorMu) {
       uyarilar.add(
         EtkilesimUyariModeli(
-          baslik: 'SKT Yaklaşıyor (${adayIlac.sktKalanGun} gün kaldı)',
+          baslik: '$ilacEtiketi: SKT Yaklaşıyor (${adayIlac.sktKalanGun} gün kaldı)',
           aciklama:
-              'Bu ilacın son kullanma tarihine 30 günden az kaldı. Kullanmadan önce tarihi tekrar kontrol ediniz.',
+              '$ilacEtiketi ilacının son kullanma tarihine 30 günden az kaldı. Kullanmadan önce tarihi tekrar kontrol ediniz.',
           seviye: UyariSeviyesi.orta,
           kategori: 'SKT Uyarısı',
+          ilgiliIlacAdi: adayIlac.ilacAdi,
+        ),
+      );
+    }
+
+    if (adayIlac.id != null && adayIlac.kritikStokMu) {
+      uyarilar.add(
+        EtkilesimUyariModeli(
+          baslik: 'Kritik Stok Uyarısı: $ilacEtiketi (Son ${adayIlac.kalanTablet} tablet)',
+          aciklama: adayIlac.kalanTablet <= 0
+              ? '$ilacEtiketi stoğu tamamen tükendi. En kısa sürede eczaneden yenileyiniz.'
+              : '$ilacEtiketi için son ${adayIlac.kalanTablet} tablet kaldı. Eczaneye gitme zamanı!',
+          seviye: UyariSeviyesi.yuksek,
+          kategori: 'Stok Uyarısı',
+          ilgiliIlacAdi: adayIlac.ilacAdi,
         ),
       );
     }
 
     final adayMetin = _normalizeMetin(adayIlac);
 
-    // 2. Mevcut aktif ilaçlarla tek tek karşılaştırma
     for (final mevcut in mevcutIlaclar) {
-      // Düzenleme yaparken ilacı kendisiyle kıyaslamamak için ID kontrolü
       if (adayIlac.id != null && mevcut.id == adayIlac.id) continue;
       if (!mevcut.aktifMi) continue;
 
       final mevcutMetin = _normalizeMetin(mevcut);
 
-      // 2a. Kural tablosundaki ilaç-ilaç etkileşimlerini kontrol et
       for (final kural in _kurallar) {
         final ciftEslesme1 =
             _gruptaVarMi(adayMetin, kural.grupA) &&
@@ -214,7 +174,6 @@ class EtkilesimMotoru {
         }
       }
 
-      // 2b. Aynı etken madde (Parasetamol) çift kullanım riski
       if (_gruptaVarMi(adayMetin, _parasetamolGrubu) &&
           _gruptaVarMi(mevcutMetin, _parasetamolGrubu)) {
         uyarilar.add(
@@ -229,7 +188,6 @@ class EtkilesimMotoru {
         );
       }
 
-      // 2c. Aynı saat (veya 30 dakika içi) Aç Karnına / Tok Karnına çakışması
       final acTokZitMi =
           (adayIlac.kullanimKosulu == 'Aç Karnına' &&
               mevcut.kullanimKosulu == 'Tok Karnına') ||
@@ -246,7 +204,7 @@ class EtkilesimMotoru {
             EtkilesimUyariModeli(
               baslik: 'Aç/Tok Saat Çakışması ($cakisanSaat - ${mevcut.ilacAdi})',
               aciklama:
-                  '${adayIlac.ilacAdi.isEmpty ? "Bu ilaç" : adayIlac.ilacAdi} "${adayIlac.kullanimKosulu}", '
+                  '$ilacEtiketi "${adayIlac.kullanimKosulu}", '
                   '${mevcut.ilacAdi} ise "${mevcut.kullanimKosulu}" olarak yakın saatte ($cakisanSaat) planlanmış. '
                   'Aralarında en az 1 saat bırakmanız önerilir.',
               seviye: UyariSeviyesi.orta,
@@ -258,22 +216,18 @@ class EtkilesimMotoru {
       }
     }
 
-    // Yüksek öncelikli uyarılar her zaman en üstte gösterilir
     uyarilar.sort((a, b) => a.seviye.index.compareTo(b.seviye.index));
     return uyarilar;
   }
 
-  /// İlaç adı ve etken maddeyi küçük harfe çevirip tek aranabilir metin yapar.
   static String _normalizeMetin(IlacModeli ilac) {
     return '${ilac.ilacAdi} ${ilac.etkenMadde}'.toLowerCase();
   }
 
-  /// Verilen metinde gruptaki anahtar kelimelerden herhangi biri geçiyor mu?
   static bool _gruptaVarMi(String metin, List<String> anahtarKelimeler) {
     return anahtarKelimeler.any((kelime) => metin.contains(kelime));
   }
 
-  /// İki saat listesi arasında 30 dakika veya daha yakın çakışan saat varsa döndürür.
   static String? _cakisanSaatBul(List<String> saatlerA, List<String> saatlerB) {
     for (final sA in saatlerA) {
       final dakA = _dakikayaCevir(sA);
@@ -289,7 +243,6 @@ class EtkilesimMotoru {
     return null;
   }
 
-  /// "08:30" gibi bir saat metnini gün başından geçen dakika sayısına çevirir (510).
   static int? _dakikayaCevir(String saat) {
     final parcalar = saat.split(':');
     if (parcalar.length != 2) return null;
@@ -299,3 +252,4 @@ class EtkilesimMotoru {
     return sa * 60 + dk;
   }
 }
+
