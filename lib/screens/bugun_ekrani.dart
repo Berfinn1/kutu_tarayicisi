@@ -31,6 +31,8 @@ class _GunlukDozOgesi {
   final String saat;
   final String durum; // 'bekliyor', 'icildi', 'ertelendi'
 
+  String get benzersizAnahtar => '${ilac.id}_$saat';
+
   const _GunlukDozOgesi({
     required this.ilac,
     required this.saat,
@@ -40,13 +42,8 @@ class _GunlukDozOgesi {
 
 /// 1. Ekran: Günlük İlaç Doz Takvimi.
 class BugunEkrani extends StatefulWidget {
-  /// Diğer sekmelerde veri değiştiğinde ekranı yenilemek için sürüm sayacı.
   final int veriSurumu;
-
-  /// Bu ekranda stok/doz değiştiğinde diğer sekmeleri haberdar eder.
   final VoidCallback onVeriDegisti;
-
-  /// Kullanıcının "Tarayıcı & İlaçlar" sekmesine hızlı geçmesi için callback.
   final VoidCallback onIlacEkleyeGit;
 
   const BugunEkrani({
@@ -63,14 +60,29 @@ class BugunEkrani extends StatefulWidget {
 class _BugunEkraniState extends State<BugunEkrani> {
   List<_GunlukDozOgesi> _bugunkuDozlar = [];
   bool _yukleniyor = true;
+  String? _aktifOkunanAnahtar; // Hangi kartın veya 'GUN_OZETI'nin okunduğunu tutar
 
-  /// Veritabanında gün anahtarı olarak kullanılan standart tarih metni: "2026-12-24"
   String get _bugunAnahtari => DateFormat('yyyy-MM-dd').format(DateTime.now());
 
   @override
   void initState() {
     super.initState();
+    SesliOkumaServisi.ornek.okuyorMuDinleyici.addListener(_sesDurumuDegisti);
     _verileriYukle();
+  }
+
+  @override
+  void dispose() {
+    SesliOkumaServisi.ornek.okuyorMuDinleyici.removeListener(_sesDurumuDegisti);
+    super.dispose();
+  }
+
+  void _sesDurumuDegisti() {
+    if (!SesliOkumaServisi.ornek.okuyorMu && _aktifOkunanAnahtar != null) {
+      if (mounted) {
+        setState(() => _aktifOkunanAnahtar = null);
+      }
+    }
   }
 
   @override
@@ -81,13 +93,11 @@ class _BugunEkraniState extends State<BugunEkrani> {
     }
   }
 
-  /// Aktif ilaçları ve bugünkü doz kayıtlarını SQLite'tan okuyup saat sırasına dizer.
   Future<void> _verileriYukle() async {
     final aktifIlaclar = await VeritabaniYardimcisi.ornek.aktifIlaclariGetir();
     final bugunKayitlari = await VeritabaniYardimcisi.ornek
         .gunlukDozKayitlariniGetir(_bugunAnahtari);
 
-    // Hızlı arama için (ilacId_saat -> DozKaydiModeli) haritası oluştur
     final kayitHaritasi = <String, DozKaydiModeli>{};
     for (final k in bugunKayitlari) {
       kayitHaritasi['${k.ilacId}_${k.planlananSaat}'] = k;
@@ -107,7 +117,6 @@ class _BugunEkraniState extends State<BugunEkrani> {
       }
     }
 
-    // Dozları sabahtan akşama doğru saat sırasına göre sırala
     dozListesi.sort((a, b) => a.saat.compareTo(b.saat));
 
     if (!mounted) return;
@@ -117,17 +126,11 @@ class _BugunEkraniState extends State<BugunEkrani> {
     });
   }
 
-  /// "İçildi" butonuna basıldığında:
-  /// 1. Doz kaydını SQLite'a 'icildi' olarak kaydeder.
-  /// 2. Kalan tablet sayısını 1 azaltır.
-  /// 3. Kalan stok 3 veya daha azsa "Eczaneye gitme zamanı" bildirimi tetikler.
   Future<void> _dozIcildiIsaretle(_GunlukDozOgesi oge) async {
     if (oge.ilac.id == null) return;
     if (oge.durum == 'icildi') return;
 
-    // Dokunsal geri bildirim (yaşlı kullanıcı bastığını hissetsin)
     await HapticFeedback.mediumImpact();
-
     await VeritabaniYardimcisi.ornek.dozDurumuKaydet(
       ilacId: oge.ilac.id!,
       tarih: _bugunAnahtari,
@@ -138,7 +141,6 @@ class _BugunEkraniState extends State<BugunEkrani> {
     final yeniStok = await VeritabaniYardimcisi.ornek.stokBirAzalt(oge.ilac);
     final guncelIlac = oge.ilac.copyWith(kalanTablet: yeniStok);
 
-    // AKILLI STOK BİTİŞ UYARISI: Son 3 tablet veya altı kaldığında eczane bildirimi gönder
     if (guncelIlac.kritikStokMu) {
       await BildirimServisi.ornek.kritikStokBildirimiGoster(guncelIlac);
     }
@@ -161,11 +163,9 @@ class _BugunEkraniState extends State<BugunEkrani> {
     );
   }
 
-  /// "Ertele" butonuna basıldığında gecikme toleranslı bildirim kurar (varsayılan 15 dk).
   Future<void> _dozErtele(_GunlukDozOgesi oge) async {
     if (oge.ilac.id == null) return;
     final gecikmeDakika = AyarlarServisi.ornek.ertelemeDakika;
-
     await HapticFeedback.lightImpact();
 
     await VeritabaniYardimcisi.ornek.dozDurumuKaydet(
@@ -181,25 +181,28 @@ class _BugunEkraniState extends State<BugunEkrani> {
     );
 
     await _verileriYukle();
-
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${oge.ilac.ilacAdi} $gecikmeDakika dakika ertelendi. Süre dolunca titreşimli bildirim gönderilecek.',
+          '${oge.ilac.ilacAdi} $gecikmeDakika dakika ertelendi. Süre dolunca bildirim gönderilecek.',
         ),
         backgroundColor: UygulamaTemasi.uyariTuruncu,
       ),
     );
   }
 
-  /// Bugünün tüm bekleyen dozlarını tek dokunuşla Türkçe sesli özetler.
-  /// Şu anda zaten sesli okuma yapılıyorsa okumayı anında durdurur.
   Future<void> _tumGunuSesliOkuVeyaDurdur() async {
+    final zatenBuOkunuyor =
+        SesliOkumaServisi.ornek.okuyorMu && _aktifOkunanAnahtar == 'GUN_OZETI';
+
     if (SesliOkumaServisi.ornek.okuyorMu) {
       await SesliOkumaServisi.ornek.durdur();
-      return;
+      setState(() => _aktifOkunanAnahtar = null);
+      if (zatenBuOkunuyor) return;
     }
+
+    setState(() => _aktifOkunanAnahtar = 'GUN_OZETI');
 
     if (_bugunkuDozlar.isEmpty) {
       await SesliOkumaServisi.ornek.metinOku(
@@ -232,13 +235,31 @@ class _BugunEkraniState extends State<BugunEkrani> {
     await SesliOkumaServisi.ornek.metinOku(tampon.toString());
   }
 
+  Future<void> _tekDozuSesliOkuVeyaDurdur(_GunlukDozOgesi oge) async {
+    final zatenBuOkunuyor = SesliOkumaServisi.ornek.okuyorMu &&
+        _aktifOkunanAnahtar == oge.benzersizAnahtar;
+
+    if (SesliOkumaServisi.ornek.okuyorMu) {
+      await SesliOkumaServisi.ornek.durdur();
+      setState(() => _aktifOkunanAnahtar = null);
+      if (zatenBuOkunuyor) return;
+    }
+
+    setState(() => _aktifOkunanAnahtar = oge.benzersizAnahtar);
+
+    await SesliOkumaServisi.ornek.dozBilgisiOku(
+      ilac: oge.ilac,
+      saat: oge.saat,
+      durum: oge.durum,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ertelemeDk = AyarlarServisi.ornek.ertelemeDakika;
     final toplam = _bugunkuDozlar.length;
     final icilen = _bugunkuDozlar.where((d) => d.durum == 'icildi').length;
     final oran = toplam == 0 ? 0.0 : icilen / toplam;
-
     final bugunMetin = DateFormat('dd.MM.yyyy').format(DateTime.now());
 
     return Scaffold(
@@ -252,13 +273,20 @@ class _BugunEkraniState extends State<BugunEkrani> {
               child: ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  // Üst Günlük İlerleme Özet Kartı (tek "Günü Oku / Durdur" butonu ile)
-                  _GunlukOzetKarti(
-                    tarihMetin: bugunMetin,
-                    icilenSayisi: icilen,
-                    toplamSayisi: toplam,
-                    oran: oran,
-                    onSesliOkuVeyaDurdur: _tumGunuSesliOkuVeyaDurdur,
+                  ValueListenableBuilder<bool>(
+                    valueListenable: SesliOkumaServisi.ornek.okuyorMuDinleyici,
+                    builder: (context, genelOkuyorMu, _) {
+                      final ozetOkunuyor =
+                          genelOkuyorMu && _aktifOkunanAnahtar == 'GUN_OZETI';
+                      return _GunlukOzetKarti(
+                        tarihMetin: bugunMetin,
+                        icilenSayisi: icilen,
+                        toplamSayisi: toplam,
+                        oran: oran,
+                        okuyorMu: ozetOkunuyor,
+                        onSesliOkuVeyaDurdur: _tumGunuSesliOkuVeyaDurdur,
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
 
@@ -303,38 +331,41 @@ class _BugunEkraniState extends State<BugunEkrani> {
                       ),
                     )
                   else
-                    ..._bugunkuDozlar.map(
-                      (oge) => _DozKarti(
-                        oge: oge,
-                        ertelemeDakika: ertelemeDk,
-                        onIcildi: () => _dozIcildiIsaretle(oge),
-                        onErtele: () => _dozErtele(oge),
-                        onSesliOku: () async {
-                          if (SesliOkumaServisi.ornek.okuyorMu) {
-                            await SesliOkumaServisi.ornek.durdur();
-                            return;
-                          }
-                          await SesliOkumaServisi.ornek.dozBilgisiOku(
-                            ilac: oge.ilac,
-                            saat: oge.saat,
-                            durum: oge.durum,
-                          );
-                        },
-                        onDetayAc: () {
-                          final bilgi = TurkiyeIlacBilgiBankasi.metindenIlacBul(
-                            '${oge.ilac.ilacAdi} ${oge.ilac.etkenMadde}',
-                          );
-                          Navigator.push<void>(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => IlacDetayEkrani(
-                                ilacBilgisi: bilgi,
-                                kayitliIlac: oge.ilac,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable:
+                          SesliOkumaServisi.ornek.okuyorMuDinleyici,
+                      builder: (context, genelOkuyorMu, _) {
+                        return Column(
+                          children: _bugunkuDozlar.map((oge) {
+                            final buKartOkunuyor = genelOkuyorMu &&
+                                _aktifOkunanAnahtar == oge.benzersizAnahtar;
+                            return _DozKarti(
+                              oge: oge,
+                              ertelemeDakika: ertelemeDk,
+                              buKartOkunuyor: buKartOkunuyor,
+                              onIcildi: () => _dozIcildiIsaretle(oge),
+                              onErtele: () => _dozErtele(oge),
+                              onSesliOku: () =>
+                                  _tekDozuSesliOkuVeyaDurdur(oge),
+                              onDetayAc: () {
+                                final bilgi =
+                                    TurkiyeIlacBilgiBankasi.metindenIlacBul(
+                                  '${oge.ilac.ilacAdi} ${oge.ilac.etkenMadde}',
+                                );
+                                Navigator.push<void>(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => IlacDetayEkrani(
+                                      ilacBilgisi: bilgi,
+                                      kayitliIlac: oge.ilac,
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
                     ),
                 ],
               ),
@@ -343,12 +374,12 @@ class _BugunEkraniState extends State<BugunEkrani> {
   }
 }
 
-/// Bugün ekranının en üstündeki ilerleme çubuğu ve sesli özet kartı.
 class _GunlukOzetKarti extends StatelessWidget {
   final String tarihMetin;
   final int icilenSayisi;
   final int toplamSayisi;
   final double oran;
+  final bool okuyorMu;
   final VoidCallback onSesliOkuVeyaDurdur;
 
   const _GunlukOzetKarti({
@@ -356,13 +387,13 @@ class _GunlukOzetKarti extends StatelessWidget {
     required this.icilenSayisi,
     required this.toplamSayisi,
     required this.oran,
+    required this.okuyorMu,
     required this.onSesliOkuVeyaDurdur,
   });
 
   @override
   Widget build(BuildContext context) {
     final yuzde = (oran * 100).round();
-
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -386,35 +417,29 @@ class _GunlukOzetKarti extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              // Sesli okuma çalışırken otomatik "Durdur" butonuna dönüşür
-              ValueListenableBuilder<bool>(
-                valueListenable: SesliOkumaServisi.ornek.okuyorMuDinleyici,
-                builder: (context, okuyorMu, _) {
-                  return TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      iconColor: Colors.white,
-                      backgroundColor: okuyorMu
-                          ? UygulamaTemasi.tehlikeKirmizi
-                          : Colors.white.withValues(alpha: 0.20),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                    ),
-                    onPressed: onSesliOkuVeyaDurdur,
-                    icon: Icon(
-                      okuyorMu
-                          ? Icons.stop_circle_rounded
-                          : Icons.record_voice_over_rounded,
-                      size: 18,
-                    ),
-                    label: Text(
-                      okuyorMu ? 'Durdur' : 'Günü Oku',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  );
-                },
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  iconColor: Colors.white,
+                  backgroundColor: okuyorMu
+                      ? UygulamaTemasi.tehlikeKirmizi
+                      : Colors.white.withValues(alpha: 0.20),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                ),
+                onPressed: onSesliOkuVeyaDurdur,
+                icon: Icon(
+                  okuyorMu
+                      ? Icons.stop_circle_rounded
+                      : Icons.record_voice_over_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  okuyorMu ? 'Durdur' : 'Günü Oku',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),
@@ -443,10 +468,10 @@ class _GunlukOzetKarti extends StatelessWidget {
   }
 }
 
-/// Her bir ilaç dozu için büyük, net ve 3 aksiyonlu (İçildi / Ertele / Sesli Oku) kart.
 class _DozKarti extends StatelessWidget {
   final _GunlukDozOgesi oge;
   final int ertelemeDakika;
+  final bool buKartOkunuyor;
   final VoidCallback onIcildi;
   final VoidCallback onErtele;
   final VoidCallback onSesliOku;
@@ -455,6 +480,7 @@ class _DozKarti extends StatelessWidget {
   const _DozKarti({
     required this.oge,
     required this.ertelemeDakika,
+    required this.buKartOkunuyor,
     required this.onIcildi,
     required this.onErtele,
     required this.onSesliOku,
@@ -465,7 +491,6 @@ class _DozKarti extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool icildi = oge.durum == 'icildi';
     final bool ertelendi = oge.durum == 'ertelendi';
-
     final Color durumRengi = icildi
         ? UygulamaTemasi.vurguYesil
         : ertelendi
@@ -481,7 +506,6 @@ class _DozKarti extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Üst Satır: Saat + İlaç Adı + Durum Rozeti
             Row(
               children: [
                 Container(
@@ -555,7 +579,6 @@ class _DozKarti extends StatelessWidget {
               ],
             ),
 
-            // Kritik stok veya geçmiş SKT varsa kart içinde anında uyar
             if (oge.ilac.kritikStokMu || oge.ilac.sktGecmisMi) ...[
               const SizedBox(height: 8),
               Container(
@@ -589,10 +612,7 @@ class _DozKarti extends StatelessWidget {
                 ),
               ),
             ],
-
             const SizedBox(height: 12),
-
-            // Alt Aksiyon Butonları: İçildi | Ertele | Sesli Oku
             Row(
               children: [
                 Expanded(
@@ -624,26 +644,21 @@ class _DozKarti extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                ValueListenableBuilder<bool>(
-                  valueListenable: SesliOkumaServisi.ornek.okuyorMuDinleyici,
-                  builder: (context, okuyorMu, _) {
-                    return IconButton.filledTonal(
-                      tooltip: okuyorMu ? 'Durdur' : 'Sesli Oku',
-                      style: okuyorMu
-                          ? IconButton.styleFrom(
-                              backgroundColor: UygulamaTemasi.tehlikeKirmizi
-                                  .withValues(alpha: 0.15),
-                              foregroundColor: UygulamaTemasi.tehlikeKirmizi,
-                            )
-                          : null,
-                      onPressed: onSesliOku,
-                      icon: Icon(
-                        okuyorMu
-                            ? Icons.stop_rounded
-                            : Icons.volume_up_rounded,
-                      ),
-                    );
-                  },
+                IconButton.filledTonal(
+                  tooltip: buKartOkunuyor ? 'Durdur' : 'Sesli Oku',
+                  style: buKartOkunuyor
+                      ? IconButton.styleFrom(
+                          backgroundColor: UygulamaTemasi.tehlikeKirmizi
+                              .withValues(alpha: 0.15),
+                          foregroundColor: UygulamaTemasi.tehlikeKirmizi,
+                        )
+                      : null,
+                  onPressed: onSesliOku,
+                  icon: Icon(
+                    buKartOkunuyor
+                        ? Icons.stop_rounded
+                        : Icons.volume_up_rounded,
+                  ),
                 ),
               ],
             ),
